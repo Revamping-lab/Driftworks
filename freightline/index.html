@@ -21,6 +21,9 @@ button{font:inherit;color:inherit;cursor:pointer;border:0}
 #goal{flex:1;min-width:0;font-size:13px;line-height:1.25;background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:6px 10px}
 #goal b{color:var(--cyan)}
 .ib{width:44px;height:44px;border-radius:12px;background:var(--panel);border:1px solid var(--line);font-size:13px;font-weight:700;flex:none}
+#stats{display:flex;gap:8px;padding:2px 10px 4px;font-size:13px;font-weight:600}
+#stats span{flex:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:4px 10px}
+#stats .bad{color:#ff8a6a;border-color:#ff5a4a}
 #wrap{flex:1;min-height:0;position:relative}
 #c{position:absolute;inset:0;width:100%;height:100%;display:block}
 #bar{display:flex;gap:8px;align-items:stretch;padding:6px 10px 10px}
@@ -28,8 +31,8 @@ button{font:inherit;color:inherit;cursor:pointer;border:0}
 #cargo b{font-size:16px}
 #dump{background:#2a363d;border:1px solid var(--line);border-radius:12px;padding:0 12px;font-weight:600;font-size:13px;min-height:48px}
 #buildBtn{background:#12313d;border:1px solid var(--cyan);color:#bff0ff;border-radius:12px;padding:0 14px;font-weight:700;font-size:15px;min-height:48px}
-#tools{display:flex;gap:8px;padding:6px 10px 10px}
-#tools button{flex:1;min-height:48px;border-radius:12px;background:#1a262d;border:1px solid var(--line);font-weight:700;font-size:14px;line-height:1.15}
+#tools{display:flex;gap:6px;padding:6px 10px 10px}
+#tools button{flex:1;min-width:0;padding:0 2px;min-height:48px;border-radius:12px;background:#1a262d;border:1px solid var(--line);font-weight:700;font-size:13px;line-height:1.15}
 #tools small{display:block;font-size:13px;font-weight:500;color:var(--muted)}
 #tools .sel{border-color:var(--cyan);background:#12313d;color:#bff0ff}
 #tools #doneBuild{background:var(--amber);color:#1b1206;border:0}
@@ -67,6 +70,7 @@ button{font:inherit;color:inherit;cursor:pointer;border:0}
     <div id="goal"></div>
     <button class="ib" id="mute" aria-label="Sound on or off">♪</button>
   </div>
+  <div id="stats"><span id="pw"></span><span id="rp"></span></div>
   <div id="wrap"><canvas id="c"></canvas><div id="toast"></div></div>
   <div id="bar">
     <div id="cargo"></div>
@@ -77,6 +81,7 @@ button{font:inherit;color:inherit;cursor:pointer;border:0}
   <div id="tools" hidden>
     <button data-tool="belt">Conveyor<small>$15</small></button>
     <button data-tool="split">Splitter<small>$40</small></button>
+    <button data-tool="prio">Priority<small>$60</small></button>
     <button data-tool="erase">Erase<small>refund</small></button>
     <button id="doneBuild">Done</button>
   </div>
@@ -90,6 +95,7 @@ button{font:inherit;color:inherit;cursor:pointer;border:0}
     <li><b>2.</b> Haul it to the storage bin, then from the bin to the factory.</li>
     <li><b>3.</b> Take finished goods to the warehouse, then to the Distribution center to fill orders.</li>
     <li><b>4.</b> Tap Build to lay conveyors and splitters that move cargo for you.</li>
+    <li><b>5.</b> Ships bring raw cargo on a schedule, orders have deadlines, and machines need solar power.</li>
   </ul>
   <button class="big" id="play">Play</button>
   <button class="ghost" id="reset" hidden>Start over</button>
@@ -153,7 +159,10 @@ const UPS = {
   fcap: { name:'Driver trucks',   base:150, mul:1.7, max:4, text:l => `Hired drivers carry ${2 + l}` },
   fspd: { name:'Driver training', base:150, mul:1.7, max:4, text:l => `Hired drivers are ${l * 15}% faster` },
   bin:  { name:'Bigger bins',     base:80,  mul:1.6, max:5, text:l => `Every bin holds ${10 + l * 5}` },
-  fac:  { name:'Factory tuning',  base:200, mul:1.7, max:5, text:l => `Factories work ${l * 12}% faster` }
+  fac:  { name:'Factory tuning',  base:200, mul:1.7, max:5, text:l => `Factories work ${l * 12}% faster` },
+  solar:{ name:'Solar array',     base:120, mul:1.5, max:8, text:l => `Power supply is ${24 + l * 16} kW` },
+  berth:{ name:'Berth scheduling',base:140, mul:1.6, max:5, text:l => `A ship docks every ${Math.round(14 / (1 + l * 0.15))} s` },
+  hull: { name:'Bigger ships',    base:160, mul:1.6, max:4, text:l => `Each ship unloads ${8 + l * 4} and the quay holds ${16 + l * 8}` }
 };
 const OBJ = [
   { text:'Ship 8 planks',                  prog:s => [s.shipped.planks, 8],   bonus:50 },
@@ -196,13 +205,13 @@ const doorNode = b => node(b.door[0], b.door[1]);
 // ---------- state ----------
 const SAVE = 'freightline-chain-1';
 function fresh() {
-  return { money: 0, un: { 1: false, 2: false }, up: { cap:0, spd:0, fcap:0, fspd:0, bin:0, fac:0 }, helpers: [],
+  return { money: 0, un: { 1: false, 2: false }, up: { cap:0, spd:0, fcap:0, fspd:0, bin:0, fac:0, solar:0, berth:0, hull:0 }, rep: 100, shipT: {}, helpers: [],
     stock: {}, fin: {}, fout: {}, pile: {}, belts: {}, orders: [], shipped: { planks:0, steel:0, tools:0 }, obj: 0, won: false, mute: false, cargo: { item:null, n:0, from:null } };
 }
 let S = fresh();
 function load(d) {
   try { d = d && d.up ? d : JSON.parse(localStorage.getItem(SAVE)); } catch (e) { d = null; }
-  if (d && d.up) S = Object.assign(fresh(), d);
+  if (d && d.up) { S = Object.assign(fresh(), d); S.up = Object.assign(fresh().up, d.up); }
 }
 function save() { try { localStorage.setItem(SAVE, JSON.stringify(S)); } catch (e) {} }
 const open = b => b.g === 0 || S.un[b.g];
@@ -233,8 +242,8 @@ function give(b, it) {
 }
 function deliver(it) {
   const o = S.orders.find(o => o.item === it && !o.gone && o.done < o.qty); if (!o) return;
-  o.done++; S.shipped[it]++; earn(ITEMS[it].price, B.ship.x - 60 + Math.random() * 120, B.ship.y - 50);
-  if (o.done >= o.qty) { o.gone = 1.4; earn(o.bonus, B.ship.x, B.ship.y - 66, 'Order done +$' + o.bonus); sfx(880, .18); }
+  o.done++; S.shipped[it]++; earn(Math.round(ITEMS[it].price * S.rep / 100), B.ship.x - 60 + Math.random() * 120, B.ship.y - 50);
+  if (o.done >= o.qty) { o.gone = 1.4; S.rep = Math.min(150, S.rep + 3); earn(o.bonus, B.ship.x, B.ship.y - 66, 'On time +$' + o.bonus); sfx(880, .18); }
 }
 function earn(n, x, y, label) { S.money += n; floats.push({ x, y, t: 0, s: label || '+$' + n }); }
 function newOrder() {
@@ -243,7 +252,8 @@ function newOrder() {
   let it = goods[Math.floor(Math.random() * goods.length)];
   if (want && goods.includes(want) && !S.orders.some(o => o.item === want && !o.gone)) it = want;
   const qty = it === 'tools' ? 2 + Math.floor(Math.random() * 4) : 4 + Math.floor(Math.random() * 5);
-  return { item: it, qty, done: 0, bonus: Math.round(qty * ITEMS[it].price * 0.25) };
+  const T = it === 'tools' ? 70 + qty * 26 : 45 + qty * 15;   // delivery window in seconds
+  return { item: it, qty, done: 0, bonus: Math.round(qty * ITEMS[it].price * 0.25), t: T, T };
 }
 
 // ---------- trucks ----------
@@ -293,7 +303,7 @@ function arrive() {                    // the player's truck decides what to do 
   else toast(b.kind === 'ship' ? 'Bring finished goods here to fill orders.' : 'Nothing to do here yet.');
 }
 function updateHelper(t, dt) {
-  const cap = 2 + S.up.fcap, speed = 78 * (1 + S.up.fspd * 0.15), r = t.route, c = t.cargo;
+  const cap = 2 + S.up.fcap, speed = power.f * 78 * (1 + S.up.fspd * 0.15), r = t.route, c = t.cargo;
   if (t.phase === 'toFrom') {
     if (!r.from) {                     // shipping driver: pick whatever the orders need
       let best = null, bn = 0;
@@ -319,7 +329,7 @@ function updateHelper(t, dt) {
 
 // ---------- conveyors and splitters ----------
 const CELL = 20, COLS = 18, ROWS = 29, DV = [[1, 0], [0, 1], [-1, 0], [0, -1]];   // directions: right, down, left, up
-const BELT_COST = 15, SPLIT_COST = 40;
+const BELT_COST = 15, SPLIT_COST = 40, PRIO_COST = 60;
 const ck = (c, r) => c + ',' + r;
 const cellB = {};                      // which building covers each grid cell
 for (let c = 0; c < COLS; c++) for (let r = 0; r < ROWS; r++) {
@@ -330,10 +340,11 @@ function updateBelts(dt) {
   for (const k in S.belts) {
     const t = S.belts[k], p = k.split(','), c = +p[0], r = +p[1];
     if (t.it) {
-      t.p = Math.min(1, (t.p || 0) + dt * 2.6);
+      t.p = Math.min(1, (t.p || 0) + dt * 2.6 * power.f);
       if (t.s) {                       // splitter: hand to the outgoing belts in turn, skipping blocked ones
         if (t.p >= 0.5) for (let i = 0; i < 4; i++) {
-          const d = ((t.rr || 0) + i) % 4, n = S.belts[ck(c + DV[d][0], r + DV[d][1])];
+          const d = ((t.s === 2 ? t.d : t.rr || 0) + i) % 4, n =   // a priority splitter always tries its arrow first
+ S.belts[ck(c + DV[d][0], r + DV[d][1])];
           if (n && !n.s && n.d === d && !n.it) { n.it = t.it; n.p = 0; t.it = null; t.rr = d + 1; break; }
         }
       } else if (t.p >= 1) {
@@ -359,7 +370,12 @@ function applyCell(c, r) {
   if (lastCell && lastCell.k === k) return;
   const near = lastCell && Math.abs(lastCell.c - c) + Math.abs(lastCell.r - r) === 1;
   const d = near ? DV.findIndex(v => v[0] === c - lastCell.c && v[1] === r - lastCell.r) : lastDir;
-  if (build === 'erase') { const t = S.belts[k]; if (t) { S.money += t.s ? SPLIT_COST : BELT_COST; delete S.belts[k]; } }
+  if (build === 'erase') { const t = S.belts[k]; if (t) { S.money += t.s === 2 ? PRIO_COST : t.s ? SPLIT_COST : BELT_COST; delete S.belts[k]; } }
+  else if (build === 'prio') {
+    const t = S.belts[k];
+    if (cur.b) {} else if (t && t.s === 2) { if (!lastCell) t.d = (t.d + 1) % 4; }              // tap to turn the arrow
+    else if (pay(PRIO_COST)) { if (t) S.money += t.s ? SPLIT_COST : BELT_COST; S.belts[k] = { s: 2, d: t && !t.s ? t.d : lastDir }; sfx(500, .06); }
+  }
   else if (build === 'split') { if (!cur.b && !(S.belts[k] && S.belts[k].s) && pay(SPLIT_COST)) { if (S.belts[k]) S.money += BELT_COST; S.belts[k] = { s: 1 }; sfx(500, .06); } }
   else {
     const prev = near && !lastCell.b && S.belts[lastCell.k];
@@ -382,18 +398,27 @@ function dragTo(c, r) {                // fill in skipped cells when the finger 
 }
 
 // ---------- simulation ----------
+const power = { draw: 0, cap: 24, f: 1 };
 let floats = [], clock = 0, speedMul = 1, running = false;
 function update(dt) {
   clock += dt;
   BLD.forEach(b => {
     if (!open(b)) return;
-    if (b.kind === 'site') S.pile[b.id] = Math.min(8, (S.pile[b.id] || 0) + dt / 1.1);
+    if (b.kind === 'site') {           // raw cargo arrives by ship on a schedule
+      if (S.pile[b.id] == null) S.pile[b.id] = 8;
+      if (S.shipT[b.id] == null) S.shipT[b.id] = 14;
+      if ((S.shipT[b.id] -= dt) <= 0) {
+        S.shipT[b.id] = 14 / (1 + S.up.berth * 0.15);
+        const room = 16 + S.up.hull * 8 - S.pile[b.id], n = Math.max(0, Math.min(8 + S.up.hull * 4, Math.floor(room)));
+        S.pile[b.id] += n; floats.push({ x: b.x, y: b.y + 62, t: 0, s: n ? 'Ship unloaded +' + n : 'Quay full, ship turned away' });
+      }
+    }
     if (b.kind === 'fac') {
       const fin = S.fin[b.id] || (S.fin[b.id] = {});
       if (b.prog == null) b.prog = 0;
       const ready = Object.keys(b.in).every(i => (fin[i] || 0) >= b.in[i]);
       if (b.busy) {
-        b.prog += dt * (1 + S.up.fac * 0.12) / b.time;
+        b.prog += dt * power.f * (1 + S.up.fac * 0.12) / b.time;
         if (b.prog >= 1) { b.prog = 0; b.busy = false; S.fout[b.id] = (S.fout[b.id] || 0) + 1; }
       } else if (ready && (S.fout[b.id] || 0) < FCAP) { Object.keys(b.in).forEach(i => fin[i] -= b.in[i]); b.busy = true; }
     }
@@ -401,6 +426,12 @@ function update(dt) {
   // orders
   const slots = S.un[1] ? 3 : 2;
   S.orders = S.orders.filter(o => !(o.gone && (o.gone -= dt) <= 0));
+  const started = S.shipped.planks + S.shipped.steel + S.shipped.tools > 0;      // no deadlines until the first delivery
+  S.orders.forEach(o => {
+    if (o.T == null) { o.T = o.t = 60 + o.qty * 15; }
+    if (o.gone || !started) return;
+    if ((o.t -= dt) <= 0) { o.gone = 1.6; o.late = true; S.rep = Math.max(50, S.rep - 6); floats.push({ x: B.ship.x, y: B.ship.y - 66, t: 0, s: 'Order missed, reputation down' }); sfx(200, .3); }
+  });
   while (S.orders.length < slots) S.orders.push(newOrder());
   // player
   if (player.b) {
@@ -412,6 +443,11 @@ function update(dt) {
     }
   }
   S.cargo = player.cargo;
+  // power: plants, belts and driver charging share the solar supply; short supply slows everything
+  let drawKw = helpers.length * 2;
+  BLD.forEach(b => { if (b.busy) drawKw += 6; });
+  for (const k in S.belts) drawKw += S.belts[k].s ? 1 : 0.4;
+  power.draw = drawKw; power.cap = 24 + S.up.solar * 16; power.f = Math.min(1, power.cap / Math.max(1, drawKw));
   helpers.forEach(t => updateHelper(t, dt));
   updateBelts(dt);
   floats = floats.filter(f => (f.t += dt) < 1.3);
@@ -488,7 +524,7 @@ function drawBuilding(b) {
     g.lineWidth = 2; g.beginPath(); g.moveTo(L + 8, T + 28); g.lineTo(L + 8, T + 38); g.moveTo(L + b.w - 8, T + 28); g.lineTo(L + b.w - 8, T + 38); g.stroke();
     g.fillStyle = '#ffd27a'; rr(tx - 5, T + 29.5, 10, 7, 2); g.fill();
     rr(b.x - 26, T + 42, 52, 26, 5); g.fillStyle = 'rgba(0,0,0,.55)'; g.fill();
-    if (on) pips(b.item, Math.floor(S.pile[b.id] || 0), 8, b.x - 17, T + 50, 4);
+    if (on) { const n = Math.floor(S.pile[b.id] || 0); pips(b.item, n, 4, b.x - 17, T + 49, 4); text(n + ' · ship ' + Math.max(0, Math.ceil(S.shipT[b.id] || 0)) + 's', b.x, T + 61, 8.5, '#8fe6ff'); }
     text(b.name, b.x, T + 9, 10.5);
   } else if (b.kind === 'bin') {       // storage rack with a holographic readout
     const n = S.stock[b.id] || 0, cap = binCap(), c = ITEMS[b.item].c;
@@ -519,11 +555,12 @@ function drawBuilding(b) {
     const n = S.orders.length, cw = 98;
     S.orders.forEach((o, i) => {
       const cx = b.x + (i - (n - 1) / 2) * (cw + 8), cy = b.y + 12;
-      rr(cx - cw / 2, cy - 19, cw, 40, 7); g.fillStyle = o.gone ? 'rgba(24,78,52,.92)' : 'rgba(8,16,24,.86)'; g.fill(); g.strokeStyle = ITEMS[o.item].c; g.lineWidth = 1.2; g.stroke();
+      rr(cx - cw / 2, cy - 19, cw, 40, 7); g.fillStyle = o.late ? 'rgba(96,28,24,.92)' : o.gone ? 'rgba(24,78,52,.92)' : 'rgba(8,16,24,.86)'; g.fill(); g.strokeStyle = ITEMS[o.item].c; g.lineWidth = 1.2; g.stroke();
       icon(o.item, cx - cw / 2 + 14, cy - 6, 7);
-      text(o.gone ? 'Shipped!' : ITEMS[o.item].name + ' ' + o.done + '/' + o.qty, cx + 8, cy - 6, 10.5);
+      text(o.late ? 'Missed' : o.gone ? 'Shipped!' : ITEMS[o.item].name + ' ' + o.done + '/' + o.qty, cx + 8, cy - 6, 10.5);
       rr(cx - cw / 2 + 6, cy + 9, cw - 12, 5, 2.5); g.fillStyle = '#060c10'; g.fill();
       rr(cx - cw / 2 + 6, cy + 9, (cw - 12) * o.done / o.qty, 5, 2.5); g.fillStyle = ITEMS[o.item].c; g.fill();
+      const left = Math.max(0, (o.t || 0) / (o.T || 1)); g.fillStyle = left < 0.25 ? '#ff5a4a' : '#4cd3ff'; g.fillRect(cx - cw / 2 + 6, cy + 16, (cw - 12) * left, 2);   // time left
     });
   }
   g.restore();
@@ -534,7 +571,10 @@ function drawBelts() {
   for (const k in S.belts) {
     const t = S.belts[k], p = k.split(','), x = p[0] * CELL + 10, y = p[1] * CELL + 10;
     g.save(); g.translate(x, y);
-    if (t.s) {                         // splitter: amber box with arrows out
+    if (t.s === 2) {                   // priority splitter: cyan box, one bold arrow for the preferred way out
+      g.save(); glow('#4cd3ff', 8); rr(-9, -9, 18, 18, 4); g.fillStyle = '#0c2a36'; g.fill(); g.strokeStyle = '#4cd3ff'; g.lineWidth = 1.5; g.stroke(); g.restore();
+      g.rotate(t.d * Math.PI / 2); g.fillStyle = '#bff0ff'; g.beginPath(); g.moveTo(7, 0); g.lineTo(0, -6); g.lineTo(0, -2.5); g.lineTo(-6, -2.5); g.lineTo(-6, 2.5); g.lineTo(0, 2.5); g.lineTo(0, 6); g.closePath(); g.fill();
+    } else if (t.s) {                  // splitter: amber box with arrows out
       g.save(); glow('#ffab35', 8); rr(-9, -9, 18, 18, 4); g.fillStyle = '#33230c'; g.fill(); g.strokeStyle = '#ffab35'; g.lineWidth = 1.5; g.stroke(); g.restore();
       g.strokeStyle = '#ffd27a'; g.lineWidth = 1.4; g.beginPath();
       for (let d = 0; d < 4; d++) { const [dx, dy] = DV[d]; g.moveTo(dx * 2, dy * 2); g.lineTo(dx * 7, dy * 7); g.moveTo(dx * 7 - dy * 2 - dx * 2, dy * 7 - dx * 2 - dy * 2); g.lineTo(dx * 7, dy * 7); g.lineTo(dx * 7 + dy * 2 - dx * 2, dy * 7 + dx * 2 - dy * 2); }
@@ -616,6 +656,9 @@ function sfx(f, d) {
   try { const o = ac.createOscillator(), v = ac.createGain(); o.type = 'triangle'; o.frequency.value = f; v.gain.setValueAtTime(.07, ac.currentTime); v.gain.exponentialRampToValueAtTime(.001, ac.currentTime + d); o.connect(v).connect(ac.destination); o.start(); o.stop(ac.currentTime + d); } catch (e) {}
 }
 function hud() {
+  const low = power.f < 1;
+  $('pw').textContent = `Power ${Math.round(power.draw)}/${power.cap} kW` + (low ? ` · running at ${Math.round(power.f * 100)}%` : ''); $('pw').className = low ? 'bad' : '';
+  $('rp').textContent = `Reputation ${Math.round(S.rep)}% of pay`;
   $('money').textContent = '$' + Math.floor(S.money); $('money2').textContent = '$' + Math.floor(S.money);
   const o = OBJ[S.obj], gEl = $('goal');
   if (build) gEl.innerHTML = '<b>Build</b> ' + BUILD_TIP[build];
@@ -634,7 +677,7 @@ function renderSheet() {
   let h = '<h3>Your truck</h3>' + up('cap') + up('spd');
   h += '<h3>Hire drivers to run a route for you</h3>';
   ROUTES.forEach(r => { if (r.g && !S.un[r.g]) return; const has = S.helpers.includes(r.id); h += row(routeName(r), has ? 'A driver is working this route' : (r.from ? `Hauls ${ITEMS[r.item].name.toLowerCase()} back and forth` : 'Carries whatever the open orders need'), has ? 'Hired' : '$' + hireCost(), 'hire:' + r.id, has || S.money < hireCost()); });
-  h += up('fcap') + up('fspd') + '<h3>Yard</h3>' + up('bin') + up('fac');
+  h += up('fcap') + up('fspd') + '<h3>Yard</h3>' + up('bin') + up('fac') + up('solar') + '<h3>Port</h3>' + up('berth') + up('hull');
   [1, 2].forEach(n => { if (!S.un[n] && (n === 1 || S.un[1])) h += row('Unlock ' + GROUPS[n].name, n === 1 ? 'Adds ore and steel to your chain' : 'Turns planks and steel into tools', '$' + GROUPS[n].cost, 'un:' + n, S.money < GROUPS[n].cost); });
   $('list').innerHTML = h;
 }
@@ -671,7 +714,7 @@ function setBuild(t) {
 $('buildBtn').onclick = () => setBuild('belt');
 $('doneBuild').onclick = () => { setBuild(null); save(); };
 document.querySelectorAll('#tools [data-tool]').forEach(b => b.onclick = () => setBuild(b.dataset.tool));
-const BUILD_TIP = { belt: 'Drag from a building to the next one to lay a conveyor. Tap a belt to turn it.', split: 'Tap a spot on a conveyor line. A splitter shares cargo between every belt leading out of it.', erase: 'Drag over conveyors or splitters to remove them for a full refund.' };
+const BUILD_TIP = { belt: 'Drag from a building to the next one to lay a conveyor. Tap a belt to turn it.', split: 'Tap a spot on a conveyor line. A splitter shares cargo between every belt leading out of it.', prio: 'A priority splitter sends cargo the way its arrow points first, and only the overflow goes down the other belts. Tap it to turn the arrow.', erase: 'Drag over conveyors or splitters to remove them for a full refund.' };
 $('dump').onclick = () => { if (player.cargo.n) { player.cargo = { item: null, n: 0, from: null }; player.act = null; toast('Cargo dumped.'); } };
 $('upBtn').onclick = () => { renderSheet(); $('sheet').hidden = false; };
 $('closeSheet').onclick = () => { $('sheet').hidden = true; };
