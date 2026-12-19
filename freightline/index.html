@@ -81,7 +81,8 @@ button{font:inherit;color:inherit;cursor:pointer;border:0}
   <ul class="steps">
     <li><b>Build.</b> Pick a machine at the bottom, then tap or drag on the map. Everything costs parts from your hub.</li>
     <li><b>Mine and smelt.</b> A Drill on an ore patch pushes ore into whatever its arrow points at. A Furnace turns ore into plates.</li>
-    <li><b>Move.</b> Belts carry items. Arms lift items from the tile behind them to the tile in front: off a belt, into a machine, into the hub. A Splitter shares one belt between several.</li>
+    <li><b>Move.</b> Belts carry items. Arms lift items from the tile behind them to the tile in front: off a belt, into a machine, into the hub. A Splitter shares one belt between several, and a pair of Tunnels carries a belt underneath things.</li>
+    <li><b>Go far.</b> Lay Rail to a distant ore patch, put a Station at each end, and a Train hauls 40 items at a time.</li>
     <li><b>Survive.</b> Scrap bots raid on a timer. Walls slow them, and Turrets shoot while an Arm keeps them fed with ammo.</li>
     <li><b>Look around.</b> Pick Hand and drag to move the map, or use two fingers at any time. Hand also taps machines to inspect them.</li>
   </ul>
@@ -133,7 +134,11 @@ const BT = {
   solar:   { name: 'Solar',     cost: { plate_c: 4, plate_i: 2 }, hp: 80,  kw: -10, tip: 'Adds 10 kW of power.' },
   turret:  { name: 'Turret',    cost: { plate_i: 6, gear: 3 },    hp: 220, kw: 1,   tip: 'Shoots raiders in range while it has ammo.' },
   wall:    { name: 'Wall',      cost: { plate_i: 2 },             hp: 320, kw: 0,   tip: 'Blocks raiders. Drag to build a line.' },
-  lab:     { name: 'Lab',       cost: { plate_i: 6, circuit: 4 }, hp: 120, kw: 3,   tip: 'Turns science packs into research.' }
+  lab:     { name: 'Lab',       cost: { plate_i: 6, circuit: 4 }, hp: 120, kw: 3,   tip: 'Turns science packs into research.' },
+  under:   { name: 'Tunnel',    cost: { plate_i: 4, gear: 2 },    hp: 80,  dir: 1, kw: 0, tip: 'Underground belt. Place two facing the same way, up to 4 tiles apart, and items pass beneath whatever is between them.' },
+  rail:    { name: 'Rail',      cost: { plate_i: 1 },             hp: 60,  kw: 0,   tip: 'Track for trains. Drag to lay a line; a train turns around at a dead end.' },
+  station: { name: 'Station',   cost: { plate_i: 8, gear: 4 },    hp: 200, kw: 1,   tip: 'A stop on the track that holds 40 items. Tap it with Hand to switch between Load (train picks up) and Unload (train drops off).' },
+  train:   { name: 'Train',     cost: { plate_i: 12, gear: 8 },   hp: 1,   kw: 0,   unit: 1, tip: 'Tap a rail to put a train on it. It carries 40 items between stations, far faster than a belt.' }
 };
 const TECH = [
   { id: 'belts',  name: 'Express belts',   cost: 10, text: 'Belts run 60% faster.' },
@@ -159,7 +164,7 @@ let S, G = {}, ORE = {}, list = [], enemies = [], shots = [], HUB;
 const key = (x, y) => x + ',' + y;
 function fresh() {
   return { seed: (Math.random() * 1e9) | 0, inv: { plate_i: 80, plate_c: 20, gear: 16, ammo: 10 }, tech: {}, res: null, prog: 0, raidT: 200, raidA: Math.random() * 6.28, wave: 0, time: 0,
-    hubHp: 800, obj: 0, got: {}, made: {}, mute: false, won: false, b: [] };
+    hubHp: 800, obj: 0, got: {}, made: {}, mute: false, won: false, b: [], trains: [] };
 }
 function rng(seed) { return () => { seed |= 0; seed = seed + 0x6D2B79F5 | 0; let t = Math.imul(seed ^ seed >>> 15, 1 | seed); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
 function buildWorld() {                // ore patches from the seed, then the saved buildings
@@ -188,6 +193,8 @@ function newB(t, x, y, d) {
   if (t === 'furnace') Object.assign(b, { k: null, n: 0, out: 0, ok: null, busy: 0, p: 0 });
   if (t === 'asm') Object.assign(b, { r: 'gear', in: {}, out: 0, busy: 0, p: 0 });
   if (t === 'chest') b.c = {};
+  if (t === 'station') { b.c = {}; b.m = 0; }
+  if (t === 'under') b.p = 0;
   if (t === 'turret') Object.assign(b, { ammo: 0, cd: 0 });
   if (t === 'lab') Object.assign(b, { sci: 0, p: 0 });
   if (t === 'arm' || t === 'drill') b.cd = 1;
@@ -206,10 +213,10 @@ function place(t, x, y, d, quiet) {
 }
 function contents(b) {                 // what a building is holding, for refunds and inspection
   const o = {}; const add = (k, n) => { if (k && n > 0) o[k] = (o[k] || 0) + n; };
-  if (b.t === 'belt' || b.t === 'split') add(b.it, 1);
+  if (b.t === 'belt' || b.t === 'split' || b.t === 'under') add(b.it, 1);
   if (b.t === 'furnace') { add(b.k, b.n); add(b.ok, b.out); }
   if (b.t === 'asm') { Object.keys(b.in).forEach(k => add(k, b.in[k])); add(b.r, b.out); }
-  if (b.t === 'chest') Object.keys(b.c).forEach(k => add(k, b.c[k]));
+  if (b.t === 'chest' || b.t === 'station') Object.keys(b.c).forEach(k => add(k, b.c[k]));
   if (b.t === 'turret') add('ammo', b.ammo);
   if (b.t === 'lab') add('science', b.sci);
   return o;
@@ -222,20 +229,20 @@ function remove(b, refund) {
 
 // ---------- item handling shared by arms and drills ----------
 function canPut(b, it) {
-  if (b.t === 'belt' || b.t === 'split') return !b.it;
+  if (b.t === 'belt' || b.t === 'split' || b.t === 'under') return !b.it;
   if (b.t === 'furnace') return !!SMELT[it] && b.n < 4 && (b.k === it || (!b.n && !b.busy && !b.out));
   if (b.t === 'asm') { const R = RECIPES[b.r]; return !!R.in[it] && (b.in[it] || 0) < R.in[it] * 2 + 1; }
-  if (b.t === 'chest') return Object.values(b.c).reduce((a, n) => a + n, 0) < 40;
+  if (b.t === 'chest' || b.t === 'station') return Object.values(b.c).reduce((a, n) => a + n, 0) < 40;
   if (b.t === 'hub') return true;
   if (b.t === 'turret') return it === 'ammo' && b.ammo < 20;
   if (b.t === 'lab') return it === 'science' && b.sci < 6;
   return false;
 }
 function put(b, it) {
-  if (b.t === 'belt' || b.t === 'split') { b.it = it; b.p = 0.3; }
+  if (b.t === 'belt' || b.t === 'split' || b.t === 'under') { b.it = it; b.p = 0.3; }
   else if (b.t === 'furnace') { b.k = it; b.n++; }
   else if (b.t === 'asm') b.in[it] = (b.in[it] || 0) + 1;
-  else if (b.t === 'chest') b.c[it] = (b.c[it] || 0) + 1;
+  else if (b.t === 'chest' || b.t === 'station') b.c[it] = (b.c[it] || 0) + 1;
   else if (b.t === 'hub') { addInv(it, 1); S.got[it] = (S.got[it] || 0) + 1; }
   else if (b.t === 'turret') b.ammo++;
   else if (b.t === 'lab') b.sci++;
@@ -244,9 +251,41 @@ function takeOut(b, want, dst) {       // remove and return one item the destina
   if (b.t === 'belt') { if (b.it && want(b.it)) { const it = b.it; b.it = null; return it; } }
   else if (b.t === 'furnace') { if (b.out > 0 && want(b.ok)) { b.out--; return b.ok; } }
   else if (b.t === 'asm') { if (b.out > 0 && want(b.r)) { b.out--; return b.r; } }
-  else if (b.t === 'chest') { for (const k in b.c) if (b.c[k] > 0 && want(k)) { b.c[k]--; return k; } }
+  else if (b.t === 'chest' || b.t === 'station') { for (const k in b.c) if (b.c[k] > 0 && want(k)) { b.c[k]--; return k; } }
   else if (b.t === 'hub' && dst.t !== 'belt' && dst.t !== 'chest') { for (const k in S.inv) if (S.inv[k] > 0 && want(k)) { S.inv[k]--; return k; } }   // the hub only feeds machines directly
   return null;
+}
+
+// ---------- belts into things, tunnels and trains ----------
+const feeds = (n, d) => n.t === 'split' || (n.t === 'belt' && n.d !== (d + 2) % 4) || (n.t === 'under' && n.d === d);   // can a belt facing d push into n?
+function partner(b) {                  // the tunnel exit 2 to 5 tiles ahead, facing the same way
+  for (let k = 2; k <= 5; k++) { const n = G[key(b.x + DV[b.d][0] * k, b.y + DV[b.d][1] * k)]; if (n && n.t === 'under' && n.d === b.d) return n; }
+  return null;
+}
+const isTrack = b => !!b && (b.t === 'rail' || b.t === 'station');
+function updateTrain(tr, dt) {
+  const here = G[key(tr.x, tr.y)];
+  if (tr.wait > 0) {                   // stopped at a station: swap cargo with it
+    tr.wait -= dt;
+    if (here && here.t === 'station') for (let i = 0; i < 2; i++) {
+      const from = here.m ? tr.c : here.c, to = here.m ? here.c : tr.c, k = Object.keys(from).find(k => from[k] > 0);
+      if (!k || Object.values(to).reduce((a, n) => a + n, 0) >= 40) break;
+      from[k]--; to[k] = (to[k] || 0) + 1;
+    }
+    return;
+  }
+  if (tr.t < 1) { tr.t = Math.min(1, tr.t + dt * 4 * power.f); if (tr.t < 1) return; if (here && here.t === 'station') { tr.wait = 2.5; return; } }
+  const dx = tr.x - tr.fx, dy = tr.y - tr.fy;      // carry straight on if possible, else turn, else reverse
+  const opts = DV.map(v => [tr.x + v[0], tr.y + v[1]]).filter(p => isTrack(G[key(p[0], p[1])]) && !(p[0] === tr.fx && p[1] === tr.fy));
+  const nx = opts.find(p => p[0] - tr.x === dx && p[1] - tr.y === dy) || opts[0] || ((tr.fx !== tr.x || tr.fy !== tr.y) && isTrack(G[key(tr.fx, tr.fy)]) ? [tr.fx, tr.fy] : null);
+  if (!nx) return;
+  tr.fx = tr.x; tr.fy = tr.y; tr.x = nx[0]; tr.y = nx[1]; tr.t = 0;
+}
+function addTrain(x, y, quiet) {
+  if (!isTrack(G[key(x, y)])) { if (!quiet) toast('A train has to be put on a rail.'); return false; }
+  const cost = BT.train.cost; if (!can(cost)) { if (!quiet) toast('Not enough parts in the hub for a train.'); return false; }
+  Object.keys(cost).forEach(k => S.inv[k] -= cost[k]);
+  S.trains.push({ x, y, fx: x, fy: y, t: 1, wait: 0, c: {} }); sfx(360, .2); return true;
 }
 
 // ---------- simulation ----------
@@ -269,10 +308,14 @@ function update(dt) {
     if (b.t === 'belt') {
       if (!b.it) continue;
       b.p = Math.min(1, b.p + dt * 2.4 * (S.tech.belts ? 1.6 : 1));
-      if (b.p >= 1) { const n = G[key(b.x + dv[0], b.y + dv[1])]; if (n && !n.it && (n.t === 'split' || (n.t === 'belt' && n.d !== (b.d + 2) % 4))) { n.it = b.it; n.p = 0; b.it = null; } }
+      if (b.p >= 1) { const n = G[key(b.x + dv[0], b.y + dv[1])]; if (n && !n.it && feeds(n, b.d)) { n.it = b.it; n.p = 0; b.it = null; } }
+    } else if (b.t === 'under') {        // tunnel mouth: jump to the partner ahead if there is one, otherwise surface like a belt
+      if (!b.it || (b.p = Math.min(1, b.p + dt * 2.4 * (S.tech.belts ? 1.6 : 1))) < 1) continue;
+      const far = partner(b), n = far || G[key(b.x + dv[0], b.y + dv[1])];
+      if (n && !n.it && (far || feeds(n, b.d))) { n.it = b.it; n.p = 0; b.it = null; }
     } else if (b.t === 'split') {        // hand the item to the outgoing belts in turn, skipping blocked ones
       if (!b.it || (b.p = (b.p || 0) + dt * 4) < 1) continue;
-      for (let i = 0; i < 4; i++) { const d = ((b.rr || 0) + i) % 4, n = G[key(b.x + DV[d][0], b.y + DV[d][1])]; if (n && n.t === 'belt' && n.d === d && !n.it) { n.it = b.it; n.p = 0; b.it = null; b.rr = d + 1; break; } }
+      for (let i = 0; i < 4; i++) { const d = ((b.rr || 0) + i) % 4, n = G[key(b.x + DV[d][0], b.y + DV[d][1])]; if (n && (n.t === 'belt' || n.t === 'under') && n.d === d && !n.it) { n.it = b.it; n.p = 0; b.it = null; b.rr = d + 1; break; } }
     } else if (b.t === 'arm') {
       if ((b.cd -= dt * f * (S.tech.arms ? 2 : 1)) > 0) continue;
       const src = G[key(b.x - dv[0], b.y - dv[1])], dst = G[key(b.x + dv[0], b.y + dv[1])];
@@ -300,6 +343,7 @@ function update(dt) {
       if ((b.cd -= dt) <= 0 && b.ammo > 0 && shoot(b, 4.6, 9)) { b.ammo--; b.cd = 0.45; }
     }
   }
+  S.trains.forEach(tr => updateTrain(tr, dt));
   // hub: a slow built-in smelter so you can never get stuck, and a light gun
   if ((HUB.sm += dt) >= 1.5) { HUB.sm = 0; const k = S.inv.ore_i > 0 ? 'ore_i' : S.inv.ore_c > 0 ? 'ore_c' : null; if (k) { S.inv[k]--; addInv(SMELT[k], 1); } }
   if ((HUB.cd -= dt) <= 0 && shoot(HUB, 5.5, 6)) HUB.cd = 0.8;
@@ -316,7 +360,7 @@ function update(dt) {
     const a = Math.atan2(hy - e.y, hx - e.x), nx = e.x + Math.cos(a) * 16, ny = e.y + Math.sin(a) * 16;
     const b = G[key(Math.floor(nx / T), Math.floor(ny / T))];
     e.a = a;
-    if (b && b.t !== 'belt') { hurt(b, (10 + S.wave) * dt); e.hit = clock; }
+    if (b && b.t !== 'belt' && b.t !== 'rail') { hurt(b, (10 + S.wave) * dt); e.hit = clock; }
     else { e.x += Math.cos(a) * 20 * dt; e.y += Math.sin(a) * 20 * dt; }
   });
   enemies = enemies.filter(e => { if (e.hp > 0) return true; addInv('plate_i', 2); floats.push({ x: e.x, y: e.y, t: 0, s: '+2 scrap' }); return false; });
@@ -384,6 +428,23 @@ function drawB(b) {                    // drawn around the tile centre
     g.strokeStyle = '#3f7f99'; g.lineWidth = 2; g.beginPath(); g.moveTo(-16, -12); g.lineTo(16, -12); g.moveTo(-16, 12); g.lineTo(16, 12); g.stroke();
     g.save(); g.beginPath(); g.rect(-16, -11, 32, 22); g.clip(); g.strokeStyle = 'rgba(143,230,255,.4)'; g.lineWidth = 2; g.beginPath();
     const off = ((clock * 2.4) % 1) * 16; for (let i = -1; i < 2; i++) { const x = -16 + off + i * 16; g.moveTo(x - 4, -6); g.lineTo(x + 2, 0); g.lineTo(x - 4, 6); } g.stroke(); g.restore();
+  } else if (b.t === 'under') {
+    g.rotate(b.d * Math.PI / 2); const out = !partner(b);          // a mouth with no partner ahead is an exit
+    rr(-15, -13, 30, 26, 5); g.fillStyle = '#121c22'; g.fill(); g.strokeStyle = '#3f7f99'; g.lineWidth = 2; g.stroke();
+    const l = g.createLinearGradient(-12, 0, 12, 0); l.addColorStop(out ? 0 : 1, '#000'); l.addColorStop(out ? 1 : 0, '#2b3d47'); g.fillStyle = l; g.fillRect(-12, -9, 24, 18);
+    g.strokeStyle = '#8fe6ff'; g.lineWidth = 2; g.beginPath(); g.moveTo(-4, -6); g.lineTo(3, 0); g.lineTo(-4, 6); g.stroke();
+    g.fillStyle = '#ffab35'; g.fillRect(out ? -14 : 10, -11, 4, 22);
+  } else if (b.t === 'rail' || b.t === 'station') {
+    let ds = DV.filter(v => isTrack(G[key(b.x + v[0], b.y + v[1])])); if (!ds.length) ds = [DV[0], DV[2]]; if (ds.length === 1) ds.push([-ds[0][0], -ds[0][1]]);
+    ds.forEach(([dx, dy]) => {
+      g.save(); g.rotate(Math.atan2(dy, dx));
+      g.fillStyle = '#4a3b2c'; for (let i = 0; i < 3; i++) g.fillRect(1 + i * 6, -9, 3, 18);
+      g.strokeStyle = '#b9c4cc'; g.lineWidth = 2; g.beginPath(); g.moveTo(0, -5); g.lineTo(16, -5); g.moveTo(0, 5); g.lineTo(16, 5); g.stroke(); g.restore();
+    });
+    if (b.t === 'station') {
+      rr(-13, -13, 26, 26, 5); g.fillStyle = b.m ? 'rgba(18,49,61,.88)' : 'rgba(58,42,16,.88)'; g.fill(); g.strokeStyle = b.m ? '#4cd3ff' : '#ffab35'; g.lineWidth = 2; g.stroke();
+      text(b.m ? 'OUT' : 'IN', 0, -4, 9, b.m ? '#8fe6ff' : '#ffd27a'); text(Object.values(b.c).reduce((a, v) => a + v, 0), 0, 6, 10);
+    }
   } else if (b.t === 'split') {
     g.save(); g.shadowColor = '#ffab35'; g.shadowBlur = 8; rr(-14, -14, 28, 28, 6); g.fillStyle = '#33230c'; g.fill(); g.strokeStyle = '#ffab35'; g.lineWidth = 2; g.stroke(); g.restore();
     g.strokeStyle = '#ffd27a'; g.lineWidth = 2; g.beginPath();
@@ -453,8 +514,19 @@ function draw() {
     g.fillStyle = ITEMS[o].c; const h = (x * 7 + y * 13) % 5; g.beginPath(); g.arc(x * T + 9 + h, y * T + 10, 3.2, 0, 7); g.arc(x * T + 22 - h, y * T + 21, 2.6, 0, 7); g.arc(x * T + 12, y * T + 24 - h, 2, 0, 7); g.fill();
   }
   const vis = b => b.x >= x0 - 1 && b.x <= x1 + 1 && b.y >= y0 - 1 && b.y <= y1 + 1;
-  list.forEach(b => { if (b.t === 'belt' && vis(b)) drawB(b); });
-  list.forEach(b => { if (b.t !== 'belt' && vis(b)) drawB(b); });
+  const flat = b => b.t === 'belt' || b.t === 'rail';
+  list.forEach(b => { if (flat(b) && vis(b)) drawB(b); });
+  list.forEach(b => { if (!flat(b) && vis(b)) drawB(b); });
+  if (tool === 'under') { g.setLineDash([4, 5]); g.strokeStyle = 'rgba(143,230,255,.8)'; g.lineWidth = 2; list.forEach(b => { const p = b.t === 'under' && partner(b); if (p) { g.beginPath(); g.moveTo((b.x + .5) * T, (b.y + .5) * T); g.lineTo((p.x + .5) * T, (p.y + .5) * T); g.stroke(); } }); g.setLineDash([]); }
+  S.trains.forEach(tr => {             // freight engine carrying containers
+    const x = (tr.fx + (tr.x - tr.fx) * tr.t + .5) * T, y = (tr.fy + (tr.y - tr.fy) * tr.t + .5) * T, n = Object.values(tr.c).reduce((a, v) => a + v, 0);
+    if (tr.x !== tr.fx || tr.y !== tr.fy) tr.a = Math.atan2(tr.y - tr.fy, tr.x - tr.fx);
+    g.save(); g.translate(x, y); g.rotate(tr.a || 0);
+    g.fillStyle = 'rgba(0,0,0,.4)'; rr(-14, -7, 30, 17, 4); g.fill();
+    rr(-15, -9, 22, 18, 3); g.fillStyle = n ? '#c8452f' : '#5b6770'; g.fill(); g.strokeStyle = '#0b1216'; g.lineWidth = 1; g.stroke(); g.fillStyle = 'rgba(0,0,0,.25)'; g.fillRect(-9, -9, 1.5, 18); g.fillRect(-2, -9, 1.5, 18);
+    rr(8, -8, 8, 16, 3); g.fillStyle = '#ffab35'; g.fill(); g.stroke(); g.fillStyle = '#17323f'; g.fillRect(12, -5, 2, 10);
+    g.restore(); if (n) text(n, x, y - 16, 10, '#ffd27a');
+  });
   drawHub();
   if (tool === 'turret') { g.strokeStyle = 'rgba(255,210,74,.35)'; g.lineWidth = 1.5; list.forEach(b => { if (b.t === 'turret') { g.beginPath(); g.arc((b.x + .5) * T, (b.y + .5) * T, 4.6 * T, 0, 7); g.stroke(); } }); }
   enemies.forEach(e => {               // scrap bots: dark hull, red eye, legs that scuttle
@@ -524,7 +596,11 @@ const ptr = new Map(); let drag = null, pinch = null;
 function cellAt(e) { const r = cv.getBoundingClientRect(); return { x: Math.floor(((e.clientX - r.left - vw / 2) / cam.z + cam.x) / T), y: Math.floor(((e.clientY - r.top - vh / 2) / cam.z + cam.y) / T) }; }
 function act(c, first) {               // apply the current build tool to one cell
   const b = G[key(c.x, c.y)];
-  if (tool === 'erase') { if (b && b !== HUB) { remove(b, true); sfx(300, .05); } return; }
+  if (tool === 'erase') {
+    S.trains = S.trains.filter(tr => { if (tr.x !== c.x || tr.y !== c.y) return true; Object.keys(BT.train.cost).forEach(k => addInv(k, BT.train.cost[k])); Object.keys(tr.c).forEach(k => addInv(k, tr.c[k])); return false; });   // a train on this tile comes back too
+    if (b && b !== HUB) { remove(b, true); sfx(300, .05); } return;
+  }
+  if (tool === 'train') { if (first) addTrain(c.x, c.y); return; }
   let d = rot;
   if (drag.last && Math.abs(drag.last.x - c.x) + Math.abs(drag.last.y - c.y) === 1) {
     d = DV.findIndex(v => v[0] === c.x - drag.last.x && v[1] === c.y - drag.last.y);
@@ -539,6 +615,7 @@ function handTap(c) {
   if (b === HUB) return toast(`Hub: ${Math.ceil(S.hubHp)}/800 health. It smelts hand-mined ore slowly and has a light gun.`);
   const c0 = contents(b), total = Object.values(c0).reduce((a, v) => a + v, 0);
   if (b.t === 'asm') { const ks = Object.keys(RECIPES); Object.keys(c0).forEach(i => addInv(i, c0[i])); b.in = {}; b.out = 0; b.busy = 0; b.p = 0; b.r = ks[(ks.indexOf(b.r) + 1) % ks.length]; const R = RECIPES[b.r]; return toast(`Assembler now makes ${ITEMS[b.r].name.toLowerCase()} from ${Object.keys(R.in).map(i => R.in[i] + ' ' + ITEMS[i].name.toLowerCase()).join(' + ')}.`); }
+  if (b.t === 'station') { b.m = b.m ? 0 : 1; return toast(b.m ? 'Station set to Unload: trains drop their cargo here. Take it out with an Arm.' : 'Station set to Load: trains pick up whatever Arms put in here.'); }
   if (b.t === 'chest') { Object.keys(c0).forEach(i => addInv(i, c0[i])); b.c = {}; return toast(total ? total + ' items sent to the hub.' : 'Chest is empty.'); }
   if (b.t === 'turret') { const n = Math.min(20 - b.ammo, S.inv.ammo || 0); b.ammo += n; S.inv.ammo = (S.inv.ammo || 0) - n; return toast(n ? `Loaded ${n} ammo. Turret has ${b.ammo}/20.` : b.ammo ? `Turret has ${b.ammo}/20 ammo.` : 'No ammo in the hub. Make some in an Assembler.'); }
   const s = Object.keys(c0).map(i => c0[i] + ' ' + ITEMS[i].name.toLowerCase()).join(', ');
@@ -596,7 +673,7 @@ function start(data) {
   requestAnimationFrame(frame);
   document.addEventListener('visibilitychange', () => { if (!over) save(); });
 }
-window.__fl = { speed: n => speedMul = n, state: () => S, place: (t, x, y, d) => place(t, x, y, d, true), grid: () => G, ore: () => ORE, enemies: () => enemies, cam };
+window.__fl = { addTrain: (x, y) => addTrain(x, y, true), speed: n => speedMul = n, state: () => S, place: (t, x, y, d) => place(t, x, y, d, true), grid: () => G, ore: () => ORE, enemies: () => enemies, cam };
 if (window.claude && window.claude.hot) window.claude.hot.snapshot(() => { save(); return S; });
 if (window.claude && window.claude.hot && window.claude.hot.ready) window.claude.hot.ready(start); else start({});
 if ('serviceWorker' in navigator) { try { navigator.serviceWorker.register('sw.js').catch(function () {}); } catch (e) {} }

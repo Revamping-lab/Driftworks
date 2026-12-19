@@ -22,6 +22,8 @@ History: sorting game (rejected) -> tap-to-haul supply chain with fixed building
 - Buildings are placed anywhere and paid for with items in the hub: Belt, Splitter (round-robin to outgoing belts), Arm (loader), Drill, Furnace, Assembler (4 recipes, tap with Hand to cycle), Chest, Solar, Turret, Wall, Lab.
 - Belts only carry. Arms move one item from the tile behind to the tile in front. Drills push ore into the tile they face.
 - The 3x3 Hub is the global inventory, has a slow built-in smelter for hand-mined ore and a light gun, and losing it ends the game.
+- Tunnel (underground belt): two facing the same way, 2 to 5 tiles apart, pair up (`partner`).
+- Rail, Station and Train: trains live in `S.trains`, follow track tiles, reverse at dead ends, and swap cargo with a station (Load or Unload, toggled with Hand) while stopped. See `updateTrain`. Trains do not collide.
 - Global power: solar adds supply, short supply slows machines.
 - Raids of scrap bots on a timer from a shown direction; they walk at the hub and attack whatever blocks them. Turrets need ammo.
 - Six research projects paid in science packs through Labs; "Orbital uplink" wins.
@@ -48,7 +50,7 @@ Serve the repo root (`python3 -m http.server`) and open `/freightline/`. Playwri
 
 ## Ideas not built
 
-Multi-tile machines, underground belts, priority splitters, trains, blueprints, more recipes and ore types, power poles, enemy variety and nests, the port and distribution center as placeable facilities.
+Multi-tile machines, priority splitters, train signals and multi-car trains, blueprints, more recipes and ore types, power poles, enemy variety and nests, the port and distribution center as placeable facilities.
 
 ## Rules of this environment
 
