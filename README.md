@@ -8,6 +8,6 @@ It installs to the home screen (Share → Add to Home Screen on iPhone; ⋮ → 
 
 ## Freightline
 
-A second game in `freightline/`: a phone parcel-sorting logistics game. Tap conveyor junctions to route parcels to the right truck dock, then upgrade the depot between shifts.
+A second game in `freightline/`: a phone supply-chain logistics game. Drive a truck to haul timber and ore to storage bins, feed the factories, store the goods, and ship orders. Hire drivers to automate routes.
 
 Play it: https://revamping-lab.github.io/driftworks/freightline/
