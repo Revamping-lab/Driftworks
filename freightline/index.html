@@ -1,0 +1,682 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
+<meta name="theme-color" content="#0d151a">
+<title>Freightline</title>
+<meta name="claude:search" content="Freightline is a factory-building survival game made for phones. On a large scrolling map you place drills on ore, furnaces, assemblers, conveyor belts and loader arms anywhere you like, and everything you build is paid for with the plates, gears and circuits your own factory makes. Raids of scrap bots attack on a timer, so you also build walls and ammo-fed turrets to protect the hub. Research with science packs leads to an orbital uplink that wins the game. It is a top-down automation and base-defence game in a dark industrial style.">
+<meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent"><meta name="apple-mobile-web-app-title" content="Freightline">
+<link rel="manifest" href="manifest.webmanifest"><link rel="icon" href="icon-192.png"><link rel="apple-touch-icon" href="apple-touch-icon.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@500;600;700&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:dark;--bg:#0d151a;--ink:#eaf2f4;--muted:#9db0b8;--amber:#ffab35;--cyan:#4cd3ff;--panel:rgba(14,23,29,.94);--line:rgba(255,255,255,.14)}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%;background:var(--bg);color:var(--ink);font-family:"Chakra Petch",system-ui,sans-serif;overflow:hidden;touch-action:none;-webkit-user-select:none;user-select:none}
+[hidden]{display:none!important}
+button{font:inherit;color:inherit;cursor:pointer;border:0}
+#app{position:fixed;inset:0;display:flex;flex-direction:column;padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)}
+#inv{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:4px;padding:6px 8px 2px}
+#inv span{background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:3px 6px;font-size:13px;font-weight:700;white-space:nowrap;overflow:hidden}
+#inv i{display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:5px;vertical-align:-1px}
+#inv small{font-weight:500;color:var(--muted);font-size:13px}
+#stats{display:flex;gap:4px;padding:2px 8px}
+#stats span{flex:1;min-width:0;background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:3px 6px;font-size:13px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#stats .bad{color:#ff8a6a;border-color:#ff5a4a}
+#goal{margin:2px 8px 4px;background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:5px 8px;font-size:13px;line-height:1.3}
+#goal b{color:var(--cyan)}
+#wrap{flex:1;min-height:0;position:relative}
+#c{position:absolute;inset:0;width:100%;height:100%;display:block}
+#side{position:absolute;right:8px;bottom:8px;display:grid;gap:6px}
+#side button,#top button{width:46px;height:46px;border-radius:12px;background:var(--panel);border:1px solid var(--line);font-weight:700;font-size:13px}
+#top{position:absolute;left:8px;top:8px;display:flex;gap:6px}
+#top button{width:auto;padding:0 12px}
+#toast{position:absolute;left:8px;bottom:10px;background:rgba(0,0,0,.84);border:1px solid var(--line);border-radius:10px;padding:8px 12px;font-size:14px;max-width:calc(100% - 76px);pointer-events:none;opacity:0;transition:opacity .25s}
+#toast.on{opacity:1}
+#pal{display:flex;gap:6px;padding:6px 8px 8px;overflow-x:auto;touch-action:pan-x;scrollbar-width:none}
+#pal button{flex:none;min-width:68px;min-height:54px;border-radius:12px;background:#17222a;border:1px solid var(--line);font-weight:700;font-size:13px;line-height:1.2;padding:4px 8px}
+#pal small{display:block;font-weight:600;font-size:13px;color:var(--muted)}
+#pal small i{display:inline-block;width:8px;height:8px;border-radius:2px;margin:0 2px 0 4px}
+#pal .sel{border-color:var(--cyan);background:#12313d;color:#bff0ff}
+#pal .no{opacity:.5}
+.ov{position:fixed;inset:0;z-index:5;display:flex;flex-direction:column;background:#0a1014 center/cover no-repeat;padding:calc(16px + env(safe-area-inset-top)) 18px calc(18px + env(safe-area-inset-bottom));overflow-y:auto;touch-action:pan-y}
+#title{background-image:linear-gradient(rgba(6,12,18,.25),rgba(6,12,18,.6) 40%,rgba(6,12,18,.97)),url(art/hub.jpg);justify-content:flex-end}
+#end{background-image:linear-gradient(rgba(6,12,18,.35),rgba(6,12,18,.95)),url(art/port.jpg);justify-content:flex-end}
+.ov h1{font-size:42px;line-height:1.05;margin:0 0 6px}
+.ov h1 span{color:var(--amber)}
+.ov p{font-size:16px;line-height:1.45;margin:0 0 12px;max-width:34em;color:#dfe9ec}
+.steps{display:grid;gap:5px;margin:0 0 14px;padding:0;list-style:none;font-size:14px;line-height:1.3;max-width:34em}
+.steps li{background:rgba(10,18,24,.8);border:1px solid var(--line);border-radius:10px;padding:6px 10px}
+.steps b{color:var(--amber)}
+.big{background:var(--amber);color:#1b1206;font-weight:700;font-size:18px;border-radius:14px;min-height:54px;width:100%;max-width:34em;flex:none}
+.ghost{background:rgba(20,30,36,.85);border:1px solid var(--line);font-weight:600;font-size:15px;border-radius:14px;min-height:48px;width:100%;max-width:34em;margin-top:8px;flex:none}
+#sheet{background-image:linear-gradient(rgba(8,13,17,.9),rgba(8,13,17,.97)),url(art/warehouse.jpg)}
+#sheet header{display:flex;align-items:center;gap:10px;margin-bottom:8px}
+#sheet h2{flex:1;margin:0;font-size:24px}
+#sheet header button{width:46px;height:46px;border-radius:12px;background:var(--panel);border:1px solid var(--line)}
+#list{display:grid;gap:8px;align-content:start}
+.row{display:flex;gap:10px;align-items:center;background:rgba(18,28,34,.92);border:1px solid var(--line);border-radius:12px;padding:9px 10px}
+.row div{flex:1;min-width:0}
+.row strong{display:block;font-size:16px}
+.row small{display:block;font-size:13px;color:var(--muted);line-height:1.3}
+.row button{flex:none;min-width:86px;min-height:46px;border-radius:10px;background:var(--amber);color:#1b1206;font-weight:700;font-size:15px}
+.row button:disabled{background:#2a363d;color:#8fa0a8}
+@media (prefers-reduced-motion:reduce){#toast{transition:none}}
+</style></head><body>
+<div id="app">
+  <div id="inv"></div>
+  <div id="stats"><span id="pw"></span><span id="raid"></span><span id="lab"></span></div>
+  <div id="goal"></div>
+  <div id="wrap"><canvas id="c"></canvas>
+    <div id="top"><button id="resBtn">Research</button><button id="helpBtn">Help</button><button id="mute">Sound</button></div>
+    <div id="side"><button id="zin" aria-label="Zoom in">+</button><button id="zout" aria-label="Zoom out">−</button><button id="home" aria-label="Go to hub">Hub</button><button id="rot" aria-label="Rotate">Turn</button></div>
+    <div id="toast"></div>
+  </div>
+  <div id="pal"></div>
+</div>
+
+<div class="ov" id="title">
+  <h1>FREIGHT<span>LINE</span></h1>
+  <p>Build a factory anywhere on the map, automate it, and keep the hub alive through the raids.</p>
+  <ul class="steps">
+    <li><b>Build.</b> Pick a machine at the bottom, then tap or drag on the map. Everything costs parts from your hub.</li>
+    <li><b>Mine and smelt.</b> A Drill on an ore patch pushes ore into whatever its arrow points at. A Furnace turns ore into plates.</li>
+    <li><b>Move.</b> Belts carry items. Arms lift items from the tile behind them to the tile in front: off a belt, into a machine, into the hub. A Splitter shares one belt between several, and a pair of Tunnels carries a belt underneath things.</li>
+    <li><b>Go far.</b> Lay Rail to a distant ore patch, put a Station at each end, and a Train hauls 40 items at a time.</li>
+    <li><b>Survive.</b> Scrap bots raid on a timer. Walls slow them, and Turrets shoot while an Arm keeps them fed with ammo.</li>
+    <li><b>Look around.</b> Pick Hand and drag to move the map, or use two fingers at any time. Hand also taps machines to inspect them.</li>
+  </ul>
+  <button class="big" id="play">Play</button>
+  <button class="ghost" id="reset" hidden>Start a new base</button>
+</div>
+
+<div class="ov" id="sheet" hidden>
+  <header><h2 id="sheetTitle">Research</h2><button id="closeSheet" aria-label="Close">✕</button></header>
+  <div id="list"></div>
+</div>
+
+<div class="ov" id="end" hidden>
+  <h1 id="endTitle"></h1>
+  <p id="endText"></p>
+  <button class="big" id="endBtn"></button>
+</div>
+
+<script>
+{
+// ---------- data ----------
+const T = 32, N = 64, DV = [[1, 0], [0, 1], [-1, 0], [0, -1]];      // tile size, map size, directions: right, down, left, up
+const ITEMS = {
+  ore_i:   { name: 'Iron ore',     c: '#a8674a' },
+  ore_c:   { name: 'Copper ore',   c: '#35b39a' },
+  plate_i: { name: 'Iron plate',   c: '#c9d6df' },
+  plate_c: { name: 'Copper plate', c: '#ef8f4a' },
+  gear:    { name: 'Gear',         c: '#9fb0bb' },
+  circuit: { name: 'Circuit',      c: '#55cf70' },
+  ammo:    { name: 'Ammo',         c: '#ffd24a' },
+  science: { name: 'Science pack', c: '#4cd3ff' }
+};
+const SMELT = { ore_i: 'plate_i', ore_c: 'plate_c' };
+const RECIPES = {
+  gear:    { in: { plate_i: 2 },             out: 1, time: 2 },
+  circuit: { in: { plate_i: 1, plate_c: 2 }, out: 1, time: 3 },
+  ammo:    { in: { plate_i: 1, plate_c: 1 }, out: 2, time: 2 },
+  science: { in: { gear: 1, circuit: 1 },    out: 1, time: 4 }
+};
+// dir: the building has a facing; kw: power it draws
+const BT = {
+  belt:    { name: 'Belt',      cost: { plate_i: 1 },             hp: 40,  dir: 1, kw: 0,   tip: 'Carries items the way it points. Drag to lay a line.' },
+  split:   { name: 'Splitter',  cost: { plate_i: 2, gear: 2 },    hp: 80,  kw: 0.5, tip: 'Shares items in turn between every belt leading out of it. Feed it with a belt or an Arm.' },
+  arm:     { name: 'Arm',       cost: { plate_i: 1, gear: 1 },    hp: 40,  dir: 1, kw: 0.5, tip: 'Lifts from the tile behind it to the tile in front.' },
+  drill:   { name: 'Drill',     cost: { plate_i: 3, gear: 2 },    hp: 120, dir: 1, kw: 2,   tip: 'Must sit on ore. Pushes ore into the tile its arrow points at.' },
+  furnace: { name: 'Furnace',   cost: { plate_i: 5 },             hp: 150, kw: 3,   tip: 'Smelts ore into plates. Take them out with an Arm.' },
+  asm:     { name: 'Assembler', cost: { plate_i: 5, gear: 3 },    hp: 150, kw: 4,   tip: 'Makes parts. Tap it with Hand to change the recipe.' },
+  chest:   { name: 'Chest',     cost: { plate_i: 4 },             hp: 120, kw: 0,   tip: 'Stores 40 items. Tap with Hand to send them to the hub.' },
+  solar:   { name: 'Solar',     cost: { plate_c: 4, plate_i: 2 }, hp: 80,  kw: -10, tip: 'Adds 10 kW of power.' },
+  turret:  { name: 'Turret',    cost: { plate_i: 6, gear: 3 },    hp: 220, kw: 1,   tip: 'Shoots raiders in range while it has ammo.' },
+  wall:    { name: 'Wall',      cost: { plate_i: 2 },             hp: 320, kw: 0,   tip: 'Blocks raiders. Drag to build a line.' },
+  lab:     { name: 'Lab',       cost: { plate_i: 6, circuit: 4 }, hp: 120, kw: 3,   tip: 'Turns science packs into research.' },
+  under:   { name: 'Tunnel',    cost: { plate_i: 4, gear: 2 },    hp: 80,  dir: 1, kw: 0, tip: 'Underground belt. Place two facing the same way, up to 4 tiles apart, and items pass beneath whatever is between them.' },
+  rail:    { name: 'Rail',      cost: { plate_i: 1 },             hp: 60,  kw: 0,   tip: 'Track for trains. Drag to lay a line; a train turns around at a dead end.' },
+  station: { name: 'Station',   cost: { plate_i: 8, gear: 4 },    hp: 200, kw: 1,   tip: 'A stop on the track that holds 40 items. Tap it with Hand to switch between Load (train picks up) and Unload (train drops off).' },
+  train:   { name: 'Train',     cost: { plate_i: 12, gear: 8 },   hp: 1,   kw: 0,   unit: 1, tip: 'Tap a rail to put a train on it. It carries 40 items between stations, far faster than a belt.' }
+};
+const TECH = [
+  { id: 'belts',  name: 'Express belts',   cost: 10, text: 'Belts run 60% faster.' },
+  { id: 'arms',   name: 'Servo arms',      cost: 10, text: 'Arms work twice as fast.' },
+  { id: 'drills', name: 'Diamond bits',    cost: 15, text: 'Drills mine 50% faster.' },
+  { id: 'guns',   name: 'Piercing rounds', cost: 20, text: 'Turrets and the hub gun do double damage.' },
+  { id: 'armor',  name: 'Plated frames',   cost: 20, text: 'Everything you build has double health.' },
+  { id: 'uplink', name: 'Orbital uplink',  cost: 60, text: 'Opens the export lane to orbit. This wins the game.' }
+];
+const OBJ = [
+  { text: 'Pick Drill below, then tap a rust-coloured iron ore patch.', done: () => count('drill') >= 1 },
+  { text: 'Put a Furnace on the tile the drill arrow points at.', done: () => count('furnace') >= 1 },
+  { text: 'Get plates home: an Arm out of the furnace, Belts toward the hub, an Arm into the hub. Deliver 20 iron plates.', done: () => (S.got.plate_i || 0) >= 20 },
+  { text: 'Build an Assembler next to a supply of plates and make 10 gears.', done: () => (S.made.gear || 0) >= 10 },
+  { text: 'Build a Turret near the hub and load it with ammo (make ammo, or tap the turret with Hand).', done: () => list.some(b => b.t === 'turret' && b.ammo > 0) },
+  { text: 'Build a Lab, feed it science packs, and pick a project in Research.', done: () => Object.keys(S.tech).length >= 1 },
+  { text: 'Research the Orbital uplink.', done: () => !!S.tech.uplink }
+];
+
+// ---------- state ----------
+const SAVE = 'freightline-base-1';
+let S, G = {}, ORE = {}, list = [], enemies = [], shots = [], HUB;
+const key = (x, y) => x + ',' + y;
+function fresh() {
+  return { seed: (Math.random() * 1e9) | 0, inv: { plate_i: 80, plate_c: 20, gear: 16, ammo: 10 }, tech: {}, res: null, prog: 0, raidT: 200, raidA: Math.random() * 6.28, wave: 0, time: 0,
+    hubHp: 800, obj: 0, got: {}, made: {}, mute: false, won: false, b: [], trains: [] };
+}
+function rng(seed) { return () => { seed |= 0; seed = seed + 0x6D2B79F5 | 0; let t = Math.imul(seed ^ seed >>> 15, 1 | seed); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
+function buildWorld() {                // ore patches from the seed, then the saved buildings
+  G = {}; ORE = {}; list = []; enemies = []; shots = [];
+  const r = rng(S.seed), c = N / 2;
+  for (let i = 0; i < 10; i++) {
+    const kind = i % 2 ? 'ore_c' : 'ore_i', a = r() * 6.283 + i, d = i < 2 ? 6 + r() * 2 : 9 + r() * 16, px = Math.round(c + Math.cos(a) * d), py = Math.round(c + Math.sin(a) * d), rad = 2 + r() * 1.8;
+    for (let x = px - 4; x <= px + 4; x++) for (let y = py - 4; y <= py + 4; y++) {
+      if (x < 1 || y < 1 || x >= N - 1 || y >= N - 1 || Math.hypot(x - c, y - c) < 3.5) continue;
+      if (Math.hypot(x - px, y - py) + r() * 0.9 < rad && !ORE[key(x, y)]) ORE[key(x, y)] = kind;
+    }
+  }
+  HUB = { t: 'hub', x: c, y: c, cd: 0, sm: 0, aim: 0 };
+  for (let x = c - 1; x <= c + 1; x++) for (let y = c - 1; y <= c + 1; y++) G[key(x, y)] = HUB;
+  S.b.forEach(o => { const b = Object.assign(newB(o.t, o.x, o.y, o.d), o); G[key(b.x, b.y)] = b; list.push(b); });
+}
+function save() { S.b = list.map(b => { const o = Object.assign({}, b); delete o.sw; delete o.aim; return o; }); try { localStorage.setItem(SAVE, JSON.stringify(S)); } catch (e) {} }
+function load(d) {
+  try { d = d && d.inv ? d : JSON.parse(localStorage.getItem(SAVE)); } catch (e) { d = null; }
+  S = d && d.inv ? Object.assign(fresh(), d) : fresh();
+  buildWorld();
+}
+const maxHp = t => BT[t].hp * (S.tech.armor ? 2 : 1);
+function newB(t, x, y, d) {
+  const b = { t, x, y, d: d || 0, hp: maxHp(t) };
+  if (t === 'furnace') Object.assign(b, { k: null, n: 0, out: 0, ok: null, busy: 0, p: 0 });
+  if (t === 'asm') Object.assign(b, { r: 'gear', in: {}, out: 0, busy: 0, p: 0 });
+  if (t === 'chest') b.c = {};
+  if (t === 'station') { b.c = {}; b.m = 0; }
+  if (t === 'under') b.p = 0;
+  if (t === 'turret') Object.assign(b, { ammo: 0, cd: 0 });
+  if (t === 'lab') Object.assign(b, { sci: 0, p: 0 });
+  if (t === 'arm' || t === 'drill') b.cd = 1;
+  return b;
+}
+const count = t => list.reduce((n, b) => n + (b.t === t), 0);
+const can = cost => Object.keys(cost).every(k => (S.inv[k] || 0) >= cost[k]);
+const addInv = (k, n) => { S.inv[k] = (S.inv[k] || 0) + n; };
+function place(t, x, y, d, quiet) {
+  if (x < 0 || y < 0 || x >= N || y >= N || G[key(x, y)]) return null;
+  if (t === 'drill' && !ORE[key(x, y)]) { if (!quiet) toast('A drill has to sit on an ore patch.'); return null; }
+  const cost = BT[t].cost;
+  if (!can(cost)) { if (!quiet) toast('Not enough parts in the hub for a ' + BT[t].name.toLowerCase() + '.'); return null; }
+  Object.keys(cost).forEach(k => S.inv[k] -= cost[k]);
+  const b = newB(t, x, y, d); G[key(x, y)] = b; list.push(b); sfx(560, .04); return b;
+}
+function contents(b) {                 // what a building is holding, for refunds and inspection
+  const o = {}; const add = (k, n) => { if (k && n > 0) o[k] = (o[k] || 0) + n; };
+  if (b.t === 'belt' || b.t === 'split' || b.t === 'under') add(b.it, 1);
+  if (b.t === 'furnace') { add(b.k, b.n); add(b.ok, b.out); }
+  if (b.t === 'asm') { Object.keys(b.in).forEach(k => add(k, b.in[k])); add(b.r, b.out); }
+  if (b.t === 'chest' || b.t === 'station') Object.keys(b.c).forEach(k => add(k, b.c[k]));
+  if (b.t === 'turret') add('ammo', b.ammo);
+  if (b.t === 'lab') add('science', b.sci);
+  return o;
+}
+function remove(b, refund) {
+  if (b === HUB) return;
+  delete G[key(b.x, b.y)]; list.splice(list.indexOf(b), 1);
+  if (refund) { const c = contents(b); Object.keys(c).forEach(k => addInv(k, c[k])); Object.keys(BT[b.t].cost).forEach(k => addInv(k, BT[b.t].cost[k])); }
+}
+
+// ---------- item handling shared by arms and drills ----------
+function canPut(b, it) {
+  if (b.t === 'belt' || b.t === 'split' || b.t === 'under') return !b.it;
+  if (b.t === 'furnace') return !!SMELT[it] && b.n < 4 && (b.k === it || (!b.n && !b.busy && !b.out));
+  if (b.t === 'asm') { const R = RECIPES[b.r]; return !!R.in[it] && (b.in[it] || 0) < R.in[it] * 2 + 1; }
+  if (b.t === 'chest' || b.t === 'station') return Object.values(b.c).reduce((a, n) => a + n, 0) < 40;
+  if (b.t === 'hub') return true;
+  if (b.t === 'turret') return it === 'ammo' && b.ammo < 20;
+  if (b.t === 'lab') return it === 'science' && b.sci < 6;
+  return false;
+}
+function put(b, it) {
+  if (b.t === 'belt' || b.t === 'split' || b.t === 'under') { b.it = it; b.p = 0.3; }
+  else if (b.t === 'furnace') { b.k = it; b.n++; }
+  else if (b.t === 'asm') b.in[it] = (b.in[it] || 0) + 1;
+  else if (b.t === 'chest' || b.t === 'station') b.c[it] = (b.c[it] || 0) + 1;
+  else if (b.t === 'hub') { addInv(it, 1); S.got[it] = (S.got[it] || 0) + 1; }
+  else if (b.t === 'turret') b.ammo++;
+  else if (b.t === 'lab') b.sci++;
+}
+function takeOut(b, want, dst) {       // remove and return one item the destination wants, or null
+  if (b.t === 'belt') { if (b.it && want(b.it)) { const it = b.it; b.it = null; return it; } }
+  else if (b.t === 'furnace') { if (b.out > 0 && want(b.ok)) { b.out--; return b.ok; } }
+  else if (b.t === 'asm') { if (b.out > 0 && want(b.r)) { b.out--; return b.r; } }
+  else if (b.t === 'chest' || b.t === 'station') { for (const k in b.c) if (b.c[k] > 0 && want(k)) { b.c[k]--; return k; } }
+  else if (b.t === 'hub' && dst.t !== 'belt' && dst.t !== 'chest') { for (const k in S.inv) if (S.inv[k] > 0 && want(k)) { S.inv[k]--; return k; } }   // the hub only feeds machines directly
+  return null;
+}
+
+// ---------- belts into things, tunnels and trains ----------
+const feeds = (n, d) => n.t === 'split' || (n.t === 'belt' && n.d !== (d + 2) % 4) || (n.t === 'under' && n.d === d);   // can a belt facing d push into n?
+function partner(b) {                  // the tunnel exit 2 to 5 tiles ahead, facing the same way
+  for (let k = 2; k <= 5; k++) { const n = G[key(b.x + DV[b.d][0] * k, b.y + DV[b.d][1] * k)]; if (n && n.t === 'under' && n.d === b.d) return n; }
+  return null;
+}
+const isTrack = b => !!b && (b.t === 'rail' || b.t === 'station');
+function updateTrain(tr, dt) {
+  const here = G[key(tr.x, tr.y)];
+  if (tr.wait > 0) {                   // stopped at a station: swap cargo with it
+    tr.wait -= dt;
+    if (here && here.t === 'station') for (let i = 0; i < 2; i++) {
+      const from = here.m ? tr.c : here.c, to = here.m ? here.c : tr.c, k = Object.keys(from).find(k => from[k] > 0);
+      if (!k || Object.values(to).reduce((a, n) => a + n, 0) >= 40) break;
+      from[k]--; to[k] = (to[k] || 0) + 1;
+    }
+    return;
+  }
+  if (tr.t < 1) { tr.t = Math.min(1, tr.t + dt * 4 * power.f); if (tr.t < 1) return; if (here && here.t === 'station') { tr.wait = 2.5; return; } }
+  const dx = tr.x - tr.fx, dy = tr.y - tr.fy;      // carry straight on if possible, else turn, else reverse
+  const opts = DV.map(v => [tr.x + v[0], tr.y + v[1]]).filter(p => isTrack(G[key(p[0], p[1])]) && !(p[0] === tr.fx && p[1] === tr.fy));
+  const nx = opts.find(p => p[0] - tr.x === dx && p[1] - tr.y === dy) || opts[0] || ((tr.fx !== tr.x || tr.fy !== tr.y) && isTrack(G[key(tr.fx, tr.fy)]) ? [tr.fx, tr.fy] : null);
+  if (!nx) return;
+  tr.fx = tr.x; tr.fy = tr.y; tr.x = nx[0]; tr.y = nx[1]; tr.t = 0;
+}
+function addTrain(x, y, quiet) {
+  if (!isTrack(G[key(x, y)])) { if (!quiet) toast('A train has to be put on a rail.'); return false; }
+  const cost = BT.train.cost; if (!can(cost)) { if (!quiet) toast('Not enough parts in the hub for a train.'); return false; }
+  Object.keys(cost).forEach(k => S.inv[k] -= cost[k]);
+  S.trains.push({ x, y, fx: x, fy: y, t: 1, wait: 0, c: {} }); sfx(360, .2); return true;
+}
+
+// ---------- simulation ----------
+const power = { use: 0, cap: 20, f: 1 };
+let clock = 0, speedMul = 1, running = false, over = false, floats = [];
+function hurt(b, n) {
+  if (b === HUB) { S.hubHp -= n; if (S.hubHp <= 0 && !over) endGame(false); return; }
+  b.hp -= n; if (b.hp <= 0) { remove(b, false); sfx(140, .25); }
+}
+function update(dt) {
+  clock += dt; S.time += dt;
+  let use = 0, cap = 20;
+  list.forEach(b => { const k = BT[b.t].kw; if (k < 0) cap -= k; else use += k; });
+  power.use = use; power.cap = cap; power.f = Math.min(1, cap / Math.max(1, use));
+  const f = power.f, calm = !enemies.length;
+  for (let i = 0; i < list.length; i++) {
+    const b = list[i], dv = DV[b.d];
+    if (calm && b.hp < maxHp(b.t)) b.hp = Math.min(maxHp(b.t), b.hp + maxHp(b.t) * 0.03 * dt);
+    if (b.sw > 0) b.sw -= dt * 3;
+    if (b.t === 'belt') {
+      if (!b.it) continue;
+      b.p = Math.min(1, b.p + dt * 2.4 * (S.tech.belts ? 1.6 : 1));
+      if (b.p >= 1) { const n = G[key(b.x + dv[0], b.y + dv[1])]; if (n && !n.it && feeds(n, b.d)) { n.it = b.it; n.p = 0; b.it = null; } }
+    } else if (b.t === 'under') {        // tunnel mouth: jump to the partner ahead if there is one, otherwise surface like a belt
+      if (!b.it || (b.p = Math.min(1, b.p + dt * 2.4 * (S.tech.belts ? 1.6 : 1))) < 1) continue;
+      const far = partner(b), n = far || G[key(b.x + dv[0], b.y + dv[1])];
+      if (n && !n.it && (far || feeds(n, b.d))) { n.it = b.it; n.p = 0; b.it = null; }
+    } else if (b.t === 'split') {        // hand the item to the outgoing belts in turn, skipping blocked ones
+      if (!b.it || (b.p = (b.p || 0) + dt * 4) < 1) continue;
+      for (let i = 0; i < 4; i++) { const d = ((b.rr || 0) + i) % 4, n = G[key(b.x + DV[d][0], b.y + DV[d][1])]; if (n && (n.t === 'belt' || n.t === 'under') && n.d === d && !n.it) { n.it = b.it; n.p = 0; b.it = null; b.rr = d + 1; break; } }
+    } else if (b.t === 'arm') {
+      if ((b.cd -= dt * f * (S.tech.arms ? 2 : 1)) > 0) continue;
+      const src = G[key(b.x - dv[0], b.y - dv[1])], dst = G[key(b.x + dv[0], b.y + dv[1])];
+      if (!src || !dst) continue;
+      const it = takeOut(src, k => canPut(dst, k), dst);
+      if (it) { put(dst, it); b.cd = 0.6; b.sw = 1; b.last = it; }
+    } else if (b.t === 'drill') {
+      if ((b.cd -= dt * f * (S.tech.drills ? 1.5 : 1)) > 0) continue;
+      const dst = G[key(b.x + dv[0], b.y + dv[1])], it = ORE[key(b.x, b.y)];
+      if (dst && it && canPut(dst, it)) { put(dst, it); b.cd = 1.8; }
+    } else if (b.t === 'furnace') {
+      if (!b.busy && b.n > 0 && b.out < 4) { b.n--; b.busy = 1; b.cur = b.k; }
+      if (b.busy && (b.p += dt * f / 2) >= 1) { b.p = 0; b.busy = 0; b.ok = SMELT[b.cur]; b.out++; }
+    } else if (b.t === 'asm') {
+      const R = RECIPES[b.r];
+      if (!b.busy && b.out + R.out <= 6 && Object.keys(R.in).every(k => (b.in[k] || 0) >= R.in[k])) { Object.keys(R.in).forEach(k => b.in[k] -= R.in[k]); b.busy = 1; }
+      if (b.busy && (b.p += dt * f / R.time) >= 1) { b.p = 0; b.busy = 0; b.out += R.out; S.made[b.r] = (S.made[b.r] || 0) + R.out; }
+    } else if (b.t === 'lab') {
+      if (S.res && b.sci > 0 && (b.p += dt * f / 2) >= 1) {
+        b.p = 0; b.sci--; S.prog++;
+        const tc = TECH.find(t => t.id === S.res);
+        if (S.prog >= tc.cost) { S.tech[tc.id] = true; S.res = null; S.prog = 0; toast(tc.name + ' researched.'); sfx(990, .3); if (tc.id === 'uplink') endGame(true); }
+      }
+    } else if (b.t === 'turret') {
+      if ((b.cd -= dt) <= 0 && b.ammo > 0 && shoot(b, 4.6, 9)) { b.ammo--; b.cd = 0.45; }
+    }
+  }
+  S.trains.forEach(tr => updateTrain(tr, dt));
+  // hub: a slow built-in smelter so you can never get stuck, and a light gun
+  if ((HUB.sm += dt) >= 1.5) { HUB.sm = 0; const k = S.inv.ore_i > 0 ? 'ore_i' : S.inv.ore_c > 0 ? 'ore_c' : null; if (k) { S.inv[k]--; addInv(SMELT[k], 1); } }
+  if ((HUB.cd -= dt) <= 0 && shoot(HUB, 5.5, 6)) HUB.cd = 0.8;
+  if (calm && S.hubHp < 800) S.hubHp = Math.min(800, S.hubHp + 8 * dt);
+  // raids
+  if ((S.raidT -= dt) <= 0) {
+    S.wave++; S.raidT = 110;
+    const n = 2 + S.wave * 2;
+    for (let i = 0; i < n; i++) { const a = S.raidA + (Math.random() - 0.5) * 0.7, d = (19 + Math.random() * 4) * T; enemies.push({ x: Math.max(8, Math.min(N * T - 8, (HUB.x + 0.5) * T + Math.cos(a) * d)), y: Math.max(8, Math.min(N * T - 8, (HUB.y + 0.5) * T + Math.sin(a) * d)), hp: 28 + S.wave * 9, max: 28 + S.wave * 9, ph: Math.random() * 6 }); }
+    S.raidA = Math.random() * 6.283; toast('Raid ' + S.wave + ' incoming: ' + n + ' scrap bots.'); sfx(180, .5);
+  }
+  const hx = (HUB.x + 0.5) * T, hy = (HUB.y + 0.5) * T;
+  enemies.forEach(e => {
+    const a = Math.atan2(hy - e.y, hx - e.x), nx = e.x + Math.cos(a) * 16, ny = e.y + Math.sin(a) * 16;
+    const b = G[key(Math.floor(nx / T), Math.floor(ny / T))];
+    e.a = a;
+    if (b && b.t !== 'belt' && b.t !== 'rail') { hurt(b, (10 + S.wave) * dt); e.hit = clock; }
+    else { e.x += Math.cos(a) * 20 * dt; e.y += Math.sin(a) * 20 * dt; }
+  });
+  enemies = enemies.filter(e => { if (e.hp > 0) return true; addInv('plate_i', 2); floats.push({ x: e.x, y: e.y, t: 0, s: '+2 scrap' }); return false; });
+  shots = shots.filter(s => (s.t += dt) < 0.12);
+  floats = floats.filter(fl => (fl.t += dt) < 1.2);
+  const o = OBJ[S.obj]; if (o && o.done()) { S.obj++; sfx(880, .2); toast('Goal done.'); }
+}
+function shoot(b, range, dmg) {        // hit the nearest raider in range; returns true if a shot was fired
+  const bx = (b.x + 0.5) * T, by = (b.y + 0.5) * T; let best = null, bd = range * T;
+  enemies.forEach(e => { const d = Math.hypot(e.x - bx, e.y - by); if (d < bd) { bd = d; best = e; } });
+  if (!best) return false;
+  best.hp -= dmg * (S.tech.guns ? 2 : 1); b.aim = Math.atan2(best.y - by, best.x - bx);
+  shots.push({ x1: bx, y1: by, x2: best.x, y2: best.y, t: 0 }); sfx(700, .03); return true;
+}
+function endGame(win) {
+  if (win) { S.won = true; $('endTitle').innerHTML = 'Uplink <span>online</span>'; $('endText').textContent = 'Your base now ships to orbit. You survived ' + S.wave + ' raids. Keep building if you like.'; $('endBtn').textContent = 'Keep playing'; }
+  else { over = true; $('endTitle').innerHTML = 'Hub <span>lost</span>'; $('endText').textContent = 'The raiders broke through on raid ' + S.wave + '. More turrets, more ammo, and walls on the side the arrow points to.'; $('endBtn').textContent = 'Start a new base'; }
+  $('end').hidden = false; save();
+}
+
+// ---------- drawing ----------
+const cv = document.getElementById('c'), g = cv.getContext('2d');
+// the map is laid over the player's three images: port in the north, automated warehouse in the middle, distribution center in the south
+const ART = { port: 'art/port.jpg', floor: 'art/warehouse.jpg', hub: 'art/hub.jpg' }, IMG = {};
+let bg = null;
+const MURALS = [                       // crisp floor displays of each image, in tiles: centre x, centre y
+  { img: 'port',  name: 'Container port',       x: 32, y: 9 },
+  { img: 'floor', name: 'Automated warehouse',  x: 32, y: 32 },
+  { img: 'hub',   name: 'Distribution center',  x: 32, y: 55 }
+];
+function buildBg() {                   // one soft backdrop for the whole map, rebuilt as each image arrives
+  const c = document.createElement('canvas'); c.width = c.height = 1024; const x = c.getContext('2d'), h = 1024 / 3;
+  x.fillStyle = '#0d171d'; x.fillRect(0, 0, 1024, 1024);
+  ['port', 'floor', 'hub'].forEach((n, i) => {
+    const im = IMG[n]; if (!im.complete || !im.naturalWidth) return;
+    const s = Math.max(1024 / im.naturalWidth, h / im.naturalHeight), sw = 1024 / s, sh = h / s;
+    x.globalAlpha = n === 'floor' ? 0.5 : 0.62; x.drawImage(im, (im.naturalWidth - sw) / 2, (im.naturalHeight - sh) / 2, sw, sh, 0, i * h, 1024, h); x.globalAlpha = 1;
+  });
+  [h, 2 * h].forEach(y => { const l = x.createLinearGradient(0, y - 40, 0, y + 40); l.addColorStop(0, 'rgba(13,23,29,0)'); l.addColorStop(.5, 'rgba(13,23,29,.95)'); l.addColorStop(1, 'rgba(13,23,29,0)'); x.fillStyle = l; x.fillRect(0, y - 40, 1024, 80); });
+  bg = c;
+}
+Object.keys(ART).forEach(n => { const im = new Image(); im.onload = buildBg; im.src = ART[n]; IMG[n] = im; });
+const cam = { x: N * T / 2, y: N * T / 2, z: 1.1 };
+let vw = 300, vh = 300, dpr = 1;
+function resize() { const r = cv.parentNode.getBoundingClientRect(); dpr = Math.min(window.devicePixelRatio || 1, 3); vw = r.width; vh = r.height; cv.width = Math.round(vw * dpr); cv.height = Math.round(vh * dpr); }
+function rr(x, y, w, h, r) { g.beginPath(); g.roundRect(x, y, w, h, r); }
+function text(s, x, y, size, col, align) { g.font = `700 ${size}px "Chakra Petch",system-ui,sans-serif`; g.textAlign = align || 'center'; g.textBaseline = 'middle'; g.fillStyle = col || '#eaf2f4'; g.fillText(s, x, y); }
+function icon(it, x, y, s) {
+  g.save(); g.translate(x, y); g.lineWidth = 1; g.strokeStyle = 'rgba(0,0,0,.6)'; g.fillStyle = ITEMS[it].c;
+  if (it === 'ore_i' || it === 'ore_c') { g.beginPath(); g.moveTo(-s, s * .5); g.lineTo(-s * .5, -s * .7); g.lineTo(s * .3, -s * .9); g.lineTo(s, 0); g.lineTo(s * .5, s * .8); g.closePath(); g.fill(); g.stroke(); }
+  else if (it === 'plate_i' || it === 'plate_c') { g.beginPath(); g.moveTo(-s, s * .6); g.lineTo(-s * .6, -s * .6); g.lineTo(s * .6, -s * .6); g.lineTo(s, s * .6); g.closePath(); g.fill(); g.stroke(); g.fillStyle = 'rgba(255,255,255,.5)'; g.fillRect(-s * .4, -s * .35, s * .8, s * .2); }
+  else if (it === 'gear') { g.beginPath(); for (let i = 0; i < 16; i++) { const a = i * Math.PI / 8, r = i % 2 ? s : s * .66; g.lineTo(Math.cos(a) * r, Math.sin(a) * r); } g.closePath(); g.fill(); g.stroke(); g.fillStyle = '#1a242a'; g.beginPath(); g.arc(0, 0, s * .3, 0, 7); g.fill(); }
+  else if (it === 'circuit') { rr(-s, -s * .75, s * 2, s * 1.5, 1.5); g.fill(); g.stroke(); g.fillStyle = '#ffd24a'; g.fillRect(-s * .6, -s * .3, s * .4, s * .6); g.fillRect(s * .2, -s * .3, s * .4, s * .6); }
+  else if (it === 'ammo') { for (let i = -1; i <= 1; i++) { rr(i * s * .65 - s * .25, -s * .8, s * .5, s * 1.6, s * .25); g.fill(); g.stroke(); } }
+  else { g.beginPath(); g.moveTo(-s * .3, -s); g.lineTo(s * .3, -s); g.lineTo(s * .3, -s * .2); g.lineTo(s, s); g.lineTo(-s, s); g.lineTo(-s * .3, -s * .2); g.closePath(); g.fill(); g.stroke(); }
+  g.restore();
+}
+function arrow(col) { g.fillStyle = col; g.beginPath(); g.moveTo(14, 0); g.lineTo(8, -5); g.lineTo(8, 5); g.closePath(); g.fill(); }
+function box(fill, stroke) { rr(-14, -14, 28, 28, 5); g.fillStyle = fill; g.fill(); g.lineWidth = 1.5; g.strokeStyle = stroke; g.stroke(); }
+function drawB(b) {                    // drawn around the tile centre
+  const cx = (b.x + 0.5) * T, cy = (b.y + 0.5) * T;
+  g.save(); g.translate(cx, cy);
+  if (b.t === 'belt') {
+    g.rotate(b.d * Math.PI / 2); g.fillStyle = '#121c22'; g.fillRect(-16, -12, 32, 24);
+    g.strokeStyle = '#3f7f99'; g.lineWidth = 2; g.beginPath(); g.moveTo(-16, -12); g.lineTo(16, -12); g.moveTo(-16, 12); g.lineTo(16, 12); g.stroke();
+    g.save(); g.beginPath(); g.rect(-16, -11, 32, 22); g.clip(); g.strokeStyle = 'rgba(143,230,255,.4)'; g.lineWidth = 2; g.beginPath();
+    const off = ((clock * 2.4) % 1) * 16; for (let i = -1; i < 2; i++) { const x = -16 + off + i * 16; g.moveTo(x - 4, -6); g.lineTo(x + 2, 0); g.lineTo(x - 4, 6); } g.stroke(); g.restore();
+  } else if (b.t === 'under') {
+    g.rotate(b.d * Math.PI / 2); const out = !partner(b);          // a mouth with no partner ahead is an exit
+    rr(-15, -13, 30, 26, 5); g.fillStyle = '#121c22'; g.fill(); g.strokeStyle = '#3f7f99'; g.lineWidth = 2; g.stroke();
+    const l = g.createLinearGradient(-12, 0, 12, 0); l.addColorStop(out ? 0 : 1, '#000'); l.addColorStop(out ? 1 : 0, '#2b3d47'); g.fillStyle = l; g.fillRect(-12, -9, 24, 18);
+    g.strokeStyle = '#8fe6ff'; g.lineWidth = 2; g.beginPath(); g.moveTo(-4, -6); g.lineTo(3, 0); g.lineTo(-4, 6); g.stroke();
+    g.fillStyle = '#ffab35'; g.fillRect(out ? -14 : 10, -11, 4, 22);
+  } else if (b.t === 'rail' || b.t === 'station') {
+    let ds = DV.filter(v => isTrack(G[key(b.x + v[0], b.y + v[1])])); if (!ds.length) ds = [DV[0], DV[2]]; if (ds.length === 1) ds.push([-ds[0][0], -ds[0][1]]);
+    ds.forEach(([dx, dy]) => {
+      g.save(); g.rotate(Math.atan2(dy, dx));
+      g.fillStyle = '#4a3b2c'; for (let i = 0; i < 3; i++) g.fillRect(1 + i * 6, -9, 3, 18);
+      g.strokeStyle = '#b9c4cc'; g.lineWidth = 2; g.beginPath(); g.moveTo(0, -5); g.lineTo(16, -5); g.moveTo(0, 5); g.lineTo(16, 5); g.stroke(); g.restore();
+    });
+    if (b.t === 'station') {
+      rr(-13, -13, 26, 26, 5); g.fillStyle = b.m ? 'rgba(18,49,61,.88)' : 'rgba(58,42,16,.88)'; g.fill(); g.strokeStyle = b.m ? '#4cd3ff' : '#ffab35'; g.lineWidth = 2; g.stroke();
+      text(b.m ? 'OUT' : 'IN', 0, -4, 9, b.m ? '#8fe6ff' : '#ffd27a'); text(Object.values(b.c).reduce((a, v) => a + v, 0), 0, 6, 10);
+    }
+  } else if (b.t === 'split') {
+    g.save(); g.shadowColor = '#ffab35'; g.shadowBlur = 8; rr(-14, -14, 28, 28, 6); g.fillStyle = '#33230c'; g.fill(); g.strokeStyle = '#ffab35'; g.lineWidth = 2; g.stroke(); g.restore();
+    g.strokeStyle = '#ffd27a'; g.lineWidth = 2; g.beginPath();
+    DV.forEach(([dx, dy]) => { g.moveTo(dx * 4, dy * 4); g.lineTo(dx * 11, dy * 11); g.moveTo(dx * 11 - dy * 3 - dx * 3, dy * 11 - dx * 3 - dy * 3); g.lineTo(dx * 11, dy * 11); g.lineTo(dx * 11 + dy * 3 - dx * 3, dy * 11 + dx * 3 - dy * 3); });
+    g.stroke(); if (b.it) icon(b.it, 0, 0, 6);
+  } else if (b.t === 'arm') {
+    g.rotate(b.d * Math.PI / 2); rr(-9, -9, 18, 18, 9); g.fillStyle = '#232d33'; g.fill(); g.strokeStyle = '#f0b429'; g.lineWidth = 1.5; g.stroke();
+    const sw = Math.max(0, b.sw || 0), reach = 20 - sw * 40;      // swings from the source side out to the front
+    g.strokeStyle = '#f0b429'; g.lineWidth = 4; g.lineCap = 'round'; g.beginPath(); g.moveTo(0, 0); g.lineTo(reach, 0); g.stroke();
+    g.fillStyle = '#ffe2a0'; g.beginPath(); g.arc(reach, 0, 4, 0, 7); g.fill();
+    if (sw > 0.05 && b.last) icon(b.last, reach, 0, 5);
+  } else if (b.t === 'drill') {
+    box('#2a3238', '#8a9aa6'); g.save(); g.rotate(clock * 4 * power.f); g.strokeStyle = '#d7e2e8'; g.lineWidth = 3; g.beginPath(); for (let i = 0; i < 3; i++) { g.moveTo(0, 0); g.lineTo(Math.cos(i * 2.094) * 8, Math.sin(i * 2.094) * 8); } g.stroke(); g.restore();
+    g.rotate(b.d * Math.PI / 2); arrow('#ffab35');
+  } else if (b.t === 'furnace') {
+    box('#2b2622', '#a0805a'); const hot = b.busy ? 0.6 + Math.sin(clock * 9) * 0.25 : 0.12;
+    g.save(); g.shadowColor = '#ff7a2a'; g.shadowBlur = b.busy ? 12 : 0; rr(-8, -5, 16, 12, 3); g.fillStyle = `rgba(255,${120 + hot * 80 | 0},40,${hot + .15})`; g.fill(); g.restore();
+    g.fillStyle = '#15110e'; g.fillRect(-10, -12, 20, 4);
+    if (b.out) icon(b.ok, 9, 9, 5);
+  } else if (b.t === 'asm') {
+    box('#1c2a33', '#4cd3ff'); g.save(); g.rotate(b.busy ? clock * 2 : 0); icon('gear', 0, 0, 9); g.restore(); icon(b.r, 8, 8, 5.5);
+    if (b.busy) { g.fillStyle = '#4cd3ff'; g.fillRect(-12, 11, 24 * b.p, 2); }
+  } else if (b.t === 'chest') {
+    box('#2f6fb5', '#9cc6f0'); g.fillStyle = 'rgba(0,0,0,.25)'; for (let i = -1; i <= 1; i++) g.fillRect(i * 8 - 1, -13, 2, 26);
+    const n = Object.values(b.c).reduce((a, v) => a + v, 0); if (n) text(n, 0, 0, 11);
+  } else if (b.t === 'solar') {
+    box('#173a78', '#bfe0ff'); g.strokeStyle = 'rgba(190,225,255,.6)'; g.lineWidth = 1; g.beginPath(); for (let i = -1; i <= 1; i++) { g.moveTo(i * 9, -13); g.lineTo(i * 9, 13); } g.moveTo(-13, 0); g.lineTo(13, 0); g.stroke();
+  } else if (b.t === 'turret') {
+    rr(-13, -13, 26, 26, 13); g.fillStyle = '#2a3238'; g.fill(); g.strokeStyle = b.ammo ? '#ffd24a' : '#ff5a4a'; g.lineWidth = 2; g.stroke();
+    g.rotate(b.aim || 0); g.fillStyle = '#dfe8ec'; g.fillRect(-2, -3, 17, 6); g.beginPath(); g.arc(0, 0, 6, 0, 7); g.fill();
+  } else if (b.t === 'wall') {
+    rr(-15, -15, 30, 30, 3); g.fillStyle = '#59646c'; g.fill(); g.strokeStyle = '#8d99a2'; g.lineWidth = 1.5; g.stroke(); g.fillStyle = 'rgba(0,0,0,.2)'; g.fillRect(-15, -1, 30, 2); g.fillRect(-1, -15, 2, 14); g.fillRect(-8, 1, 2, 14); g.fillRect(7, 1, 2, 14);
+  } else if (b.t === 'lab') {
+    box('#12313d', '#4cd3ff'); g.save(); g.shadowColor = '#4cd3ff'; g.shadowBlur = b.sci && S.res ? 10 : 0; g.fillStyle = b.sci ? '#4cd3ff' : '#2b4c59'; g.beginPath(); g.arc(0, 1, 8, Math.PI, 0); g.lineTo(8, 6); g.lineTo(-8, 6); g.closePath(); g.fill(); g.restore();
+  }
+  g.restore();
+  if (b.t === 'belt' && b.it) { const q = b.p - 0.5; icon(b.it, cx + DV[b.d][0] * q * T, cy + DV[b.d][1] * q * T, 7); }
+  if (b.t === 'turret' && !b.ammo) text('!', cx, cy - 20, 14, '#ff5a4a');
+  if (b.hp < maxHp(b.t) - 1) { g.fillStyle = '#1a0d0c'; g.fillRect(cx - 12, cy + 12, 24, 3); g.fillStyle = '#ff5a4a'; g.fillRect(cx - 12, cy + 12, 24 * b.hp / maxHp(b.t), 3); }
+}
+function drawHub() {
+  const x = (HUB.x - 1) * T, y = (HUB.y - 1) * T, w = T * 3;
+  g.save(); g.shadowColor = '#4cd3ff'; g.shadowBlur = 14; rr(x + 2, y + 2, w - 4, w - 4, 10); g.fillStyle = '#16232c'; g.fill(); g.strokeStyle = '#4cd3ff'; g.lineWidth = 2; g.stroke(); g.restore();
+  for (let i = 0; i < 4; i++) { const px = x + 10 + i * 19.5; const l = g.createLinearGradient(px, y + 10, px + 16, y + 34); l.addColorStop(0, '#2f6fc4'); l.addColorStop(1, '#173a78'); g.fillStyle = l; g.fillRect(px, y + 10, 16, 24); g.strokeStyle = 'rgba(190,225,255,.5)'; g.lineWidth = .8; g.strokeRect(px, y + 10, 16, 24); }
+  text('HUB', x + w / 2, y + 50, 16, '#bff0ff');
+  g.fillStyle = '#0b1216'; g.fillRect(x + 12, y + 66, w - 24, 8); g.fillStyle = S.hubHp < 300 ? '#ff5a4a' : '#55cf70'; g.fillRect(x + 12, y + 66, (w - 24) * Math.max(0, S.hubHp) / 800, 8);
+  g.save(); g.translate(x + w / 2, y + 84); g.rotate(HUB.aim || 0); g.fillStyle = '#dfe8ec'; g.fillRect(0, -2, 12, 4); g.beginPath(); g.arc(0, 0, 4, 0, 7); g.fill(); g.restore();
+}
+function draw() {
+  g.setTransform(1, 0, 0, 1, 0, 0); g.fillStyle = '#070d11'; g.fillRect(0, 0, cv.width, cv.height);
+  const z = cam.z * dpr; g.setTransform(z, 0, 0, z, cv.width / 2 - cam.x * z, cv.height / 2 - cam.y * z);
+  const W = N * T, x0 = Math.max(0, Math.floor((cam.x - vw / 2 / cam.z) / T)), x1 = Math.min(N - 1, Math.floor((cam.x + vw / 2 / cam.z) / T)), y0 = Math.max(0, Math.floor((cam.y - vh / 2 / cam.z) / T)), y1 = Math.min(N - 1, Math.floor((cam.y + vh / 2 / cam.z) / T));
+  g.fillStyle = '#0d171d'; g.fillRect(0, 0, W, W);
+  if (bg) g.drawImage(bg, 0, 0, W, W);
+  MURALS.forEach(m => {
+    const im = IMG[m.img], w = 20 * T, h = w * 9 / 16, x = m.x * T + T / 2 - w / 2, y = m.y * T + T / 2 - h / 2;
+    if (!im.complete || !im.naturalWidth || x > (x1 + 1) * T || x + w < x0 * T || y > (y1 + 1) * T || y + h < y0 * T) return;
+    g.save(); rr(x, y, w, h, 14); g.clip(); g.globalAlpha = 0.78; g.drawImage(im, x, y, w, h); g.globalAlpha = 1; g.fillStyle = 'rgba(8,14,18,.18)'; g.fillRect(x, y, w, h); g.restore();
+    g.save(); g.shadowColor = '#4cd3ff'; g.shadowBlur = 10; rr(x, y, w, h, 14); g.strokeStyle = 'rgba(76,211,255,.7)'; g.lineWidth = 2; g.stroke(); g.restore();
+    rr(x + 10, y + 8, m.name.length * 7.2 + 16, 18, 9); g.fillStyle = 'rgba(6,12,18,.8)'; g.fill(); text(m.name, x + 18, y + 17, 11, '#8fe6ff', 'left');
+  });
+  g.strokeStyle = 'rgba(120,200,230,.07)'; g.lineWidth = 1; g.beginPath(); for (let x = x0; x <= x1 + 1; x++) { g.moveTo(x * T, y0 * T); g.lineTo(x * T, (y1 + 1) * T); } for (let y = y0; y <= y1 + 1; y++) { g.moveTo(x0 * T, y * T); g.lineTo((x1 + 1) * T, y * T); } g.stroke();
+  g.strokeStyle = '#ffab35'; g.lineWidth = 3; g.strokeRect(0, 0, W, W);
+  for (let x = x0; x <= x1; x++) for (let y = y0; y <= y1; y++) {
+    const o = ORE[key(x, y)]; if (!o) continue;
+    g.fillStyle = o === 'ore_i' ? 'rgba(168,103,74,.42)' : 'rgba(53,179,154,.36)'; g.fillRect(x * T, y * T, T, T);
+    g.fillStyle = ITEMS[o].c; const h = (x * 7 + y * 13) % 5; g.beginPath(); g.arc(x * T + 9 + h, y * T + 10, 3.2, 0, 7); g.arc(x * T + 22 - h, y * T + 21, 2.6, 0, 7); g.arc(x * T + 12, y * T + 24 - h, 2, 0, 7); g.fill();
+  }
+  const vis = b => b.x >= x0 - 1 && b.x <= x1 + 1 && b.y >= y0 - 1 && b.y <= y1 + 1;
+  const flat = b => b.t === 'belt' || b.t === 'rail';
+  list.forEach(b => { if (flat(b) && vis(b)) drawB(b); });
+  list.forEach(b => { if (!flat(b) && vis(b)) drawB(b); });
+  if (tool === 'under') { g.setLineDash([4, 5]); g.strokeStyle = 'rgba(143,230,255,.8)'; g.lineWidth = 2; list.forEach(b => { const p = b.t === 'under' && partner(b); if (p) { g.beginPath(); g.moveTo((b.x + .5) * T, (b.y + .5) * T); g.lineTo((p.x + .5) * T, (p.y + .5) * T); g.stroke(); } }); g.setLineDash([]); }
+  S.trains.forEach(tr => {             // freight engine carrying containers
+    const x = (tr.fx + (tr.x - tr.fx) * tr.t + .5) * T, y = (tr.fy + (tr.y - tr.fy) * tr.t + .5) * T, n = Object.values(tr.c).reduce((a, v) => a + v, 0);
+    if (tr.x !== tr.fx || tr.y !== tr.fy) tr.a = Math.atan2(tr.y - tr.fy, tr.x - tr.fx);
+    g.save(); g.translate(x, y); g.rotate(tr.a || 0);
+    g.fillStyle = 'rgba(0,0,0,.4)'; rr(-14, -7, 30, 17, 4); g.fill();
+    rr(-15, -9, 22, 18, 3); g.fillStyle = n ? '#c8452f' : '#5b6770'; g.fill(); g.strokeStyle = '#0b1216'; g.lineWidth = 1; g.stroke(); g.fillStyle = 'rgba(0,0,0,.25)'; g.fillRect(-9, -9, 1.5, 18); g.fillRect(-2, -9, 1.5, 18);
+    rr(8, -8, 8, 16, 3); g.fillStyle = '#ffab35'; g.fill(); g.stroke(); g.fillStyle = '#17323f'; g.fillRect(12, -5, 2, 10);
+    g.restore(); if (n) text(n, x, y - 16, 10, '#ffd27a');
+  });
+  drawHub();
+  if (tool === 'turret') { g.strokeStyle = 'rgba(255,210,74,.35)'; g.lineWidth = 1.5; list.forEach(b => { if (b.t === 'turret') { g.beginPath(); g.arc((b.x + .5) * T, (b.y + .5) * T, 4.6 * T, 0, 7); g.stroke(); } }); }
+  enemies.forEach(e => {               // scrap bots: dark hull, red eye, legs that scuttle
+    g.save(); g.translate(e.x, e.y); g.rotate(e.a || 0);
+    g.strokeStyle = '#6b757c'; g.lineWidth = 2; g.beginPath(); for (let i = -1; i <= 1; i++) { const w = Math.sin(clock * 12 + e.ph + i) * 3; g.moveTo(i * 5, -6); g.lineTo(i * 5 + w, -12); g.moveTo(i * 5, 6); g.lineTo(i * 5 - w, 12); } g.stroke();
+    rr(-9, -7, 18, 14, 4); g.fillStyle = '#30262a'; g.fill(); g.strokeStyle = '#8c4a44'; g.lineWidth = 1.5; g.stroke();
+    g.shadowColor = '#ff3b2f'; g.shadowBlur = 8; g.fillStyle = clock - (e.hit || -9) < 0.2 ? '#fff' : '#ff3b2f'; g.beginPath(); g.arc(5, 0, 3, 0, 7); g.fill();
+    g.restore();
+    g.fillStyle = '#1a0d0c'; g.fillRect(e.x - 10, e.y - 16, 20, 3); g.fillStyle = '#ff5a4a'; g.fillRect(e.x - 10, e.y - 16, 20 * Math.max(0, e.hp) / e.max, 3);
+  });
+  g.strokeStyle = '#ffe9a0'; g.lineWidth = 2; shots.forEach(s => { g.globalAlpha = 1 - s.t / 0.12; g.beginPath(); g.moveTo(s.x1, s.y1); g.lineTo(s.x2, s.y2); g.stroke(); }); g.globalAlpha = 1;
+  floats.forEach(fl => { g.globalAlpha = 1 - fl.t / 1.2; text(fl.s, fl.x, fl.y - fl.t * 24, 12, '#ffd27a'); g.globalAlpha = 1; });
+  // screen-space: where the next raid comes from
+  g.setTransform(dpr, 0, 0, dpr, 0, 0);
+  if (!enemies.length && S.raidT < 60) { const a = S.raidA, r = Math.min(vw, vh) / 2 - 26, x = vw / 2 + Math.cos(a) * r, y = vh / 2 + Math.sin(a) * r; g.save(); g.translate(x, y); g.rotate(a + Math.PI); g.fillStyle = S.raidT < 15 ? '#ff5a4a' : '#ffab35'; g.beginPath(); g.moveTo(16, 0); g.lineTo(-10, -11); g.lineTo(-10, 11); g.closePath(); g.fill(); g.restore(); text('raid', x, y + (Math.sin(a) > 0 ? -22 : 22), 11, '#ffab35'); }
+}
+
+// ---------- UI ----------
+const $ = id => document.getElementById(id);
+let toastT = 0, ac = null, tool = 'hand', rot = 0;
+function toast(s) { const t = $('toast'); t.textContent = s; t.classList.add('on'); clearTimeout(toastT); toastT = setTimeout(() => t.classList.remove('on'), 3200); }
+function sfx(fq, d) {
+  if (S.mute || !ac) return;
+  try { const o = ac.createOscillator(), v = ac.createGain(); o.type = 'triangle'; o.frequency.value = fq; v.gain.setValueAtTime(.06, ac.currentTime); v.gain.exponentialRampToValueAtTime(.001, ac.currentTime + d); o.connect(v).connect(ac.destination); o.start(); o.stop(ac.currentTime + d); } catch (e) {}
+}
+const costHtml = cost => Object.keys(cost).map(k => `${cost[k]}<i style="background:${ITEMS[k].c}"></i>`).join(' ');
+function palette() {
+  $('pal').innerHTML = `<button data-t="hand" class="${tool === 'hand' ? 'sel' : ''}">Hand<small>look, tap</small></button>` +
+    Object.keys(BT).map(t => `<button data-t="${t}" class="${tool === t ? 'sel' : ''}${can(BT[t].cost) ? '' : ' no'}">${BT[t].name}<small>${costHtml(BT[t].cost)}</small></button>`).join('') +
+    `<button data-t="erase" class="${tool === 'erase' ? 'sel' : ''}">Remove<small>refund</small></button>`;
+}
+function hud() {
+  $('inv').innerHTML = Object.keys(ITEMS).map(k => `<span><i style="background:${ITEMS[k].c}"></i>${S.inv[k] || 0} <small>${ITEMS[k].name.split(' ').pop()}</small></span>`).join('');
+  const low = power.f < 1; $('pw').textContent = `Power ${Math.round(power.use)}/${power.cap}` + (low ? ' low' : ''); $('pw').className = low ? 'bad' : '';
+  const t = Math.max(0, Math.ceil(S.raidT)); $('raid').textContent = enemies.length ? `Raid ${S.wave}: ${enemies.length} left` : `Raid in ${Math.floor(t / 60)}:${String(t % 60).padStart(2, '0')}`; $('raid').className = enemies.length || t < 20 ? 'bad' : '';
+  const tc = S.res && TECH.find(x => x.id === S.res); $('lab').textContent = tc ? `${tc.name} ${S.prog}/${tc.cost}` : 'No research';
+  const o = OBJ[S.obj]; $('goal').innerHTML = BT[tool] ? `<b>${BT[tool].name}</b> ${BT[tool].tip}` : tool === 'erase' ? '<b>Remove</b> Tap or drag over your buildings to take them back for a full refund.' : o ? '<b>Goal</b> ' + o.text : '<b>Free build</b> The base is yours.';
+  document.querySelectorAll('#pal button').forEach(b => { const t = b.dataset.t; if (BT[t]) b.classList.toggle('no', !can(BT[t].cost)); });
+  $('mute').style.opacity = S.mute ? .45 : 1;
+}
+$('pal').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; tool = b.dataset.t; palette(); hud(); });
+$('rot').onclick = () => { rot = (rot + 1) % 4; toast('New belts, arms and drills will face ' + ['right', 'down', 'left', 'up'][rot] + '.'); };
+$('zin').onclick = () => { cam.z = Math.min(2.2, cam.z * 1.25); };
+$('zout').onclick = () => { cam.z = Math.max(0.4, cam.z / 1.25); };
+$('home').onclick = () => { cam.x = cam.y = N * T / 2; };
+$('mute').onclick = () => { S.mute = !S.mute; save(); };
+$('helpBtn').onclick = () => { $('title').hidden = false; $('play').textContent = 'Back to the base'; };
+function renderSheet() {
+  $('list').innerHTML = TECH.map(t => {
+    const done = S.tech[t.id], cur = S.res === t.id;
+    return `<div class="row"><div><strong>${t.name}</strong><small>${t.text} Needs ${t.cost} science packs delivered to Labs.</small></div><button data-id="${t.id}" ${done || cur ? 'disabled' : ''}>${done ? 'Done' : cur ? S.prog + '/' + t.cost : 'Research'}</button></div>`;
+  }).join('') + (count('lab') ? '' : '<div class="row"><div><small>You have no Lab yet. Build one, then feed it science packs with an Arm.</small></div></div>');
+}
+$('resBtn').onclick = () => { renderSheet(); $('sheet').hidden = false; };
+$('closeSheet').onclick = () => { $('sheet').hidden = true; };
+$('list').addEventListener('click', e => { const id = e.target.dataset && e.target.dataset.id; if (!id) return; S.res = id; S.prog = 0; renderSheet(); hud(); save(); });
+$('play').onclick = () => {
+  try { ac = ac || new (window.AudioContext || window.webkitAudioContext)(); ac.resume(); } catch (e) {}
+  $('title').hidden = true; running = true;
+};
+function newGame() { S = fresh(); buildWorld(); over = false; cam.x = cam.y = N * T / 2; save(); palette(); hud(); }
+$('reset').onclick = () => { newGame(); $('reset').hidden = true; $('play').textContent = 'Play'; };
+$('endBtn').onclick = () => { if (over) newGame(); $('end').hidden = true; };
+
+// ---------- touch: build, pan, pinch ----------
+const ptr = new Map(); let drag = null, pinch = null;
+function cellAt(e) { const r = cv.getBoundingClientRect(); return { x: Math.floor(((e.clientX - r.left - vw / 2) / cam.z + cam.x) / T), y: Math.floor(((e.clientY - r.top - vh / 2) / cam.z + cam.y) / T) }; }
+function act(c, first) {               // apply the current build tool to one cell
+  const b = G[key(c.x, c.y)];
+  if (tool === 'erase') {
+    S.trains = S.trains.filter(tr => { if (tr.x !== c.x || tr.y !== c.y) return true; Object.keys(BT.train.cost).forEach(k => addInv(k, BT.train.cost[k])); Object.keys(tr.c).forEach(k => addInv(k, tr.c[k])); return false; });   // a train on this tile comes back too
+    if (b && b !== HUB) { remove(b, true); sfx(300, .05); } return;
+  }
+  if (tool === 'train') { if (first) addTrain(c.x, c.y); return; }
+  let d = rot;
+  if (drag.last && Math.abs(drag.last.x - c.x) + Math.abs(drag.last.y - c.y) === 1) {
+    d = DV.findIndex(v => v[0] === c.x - drag.last.x && v[1] === c.y - drag.last.y);
+    if (tool === 'belt') { const p = G[key(drag.last.x, drag.last.y)]; if (p && p.t === 'belt') p.d = d; rot = d; }
+  }
+  if (b) { if (first && b.t === tool && BT[tool].dir) { b.d = (b.d + 1) % 4; rot = b.d; sfx(500, .04); } return; }   // tap your own belt, arm or drill to turn it
+  place(tool, c.x, c.y, tool === 'belt' ? d : rot, !first);
+}
+function handTap(c) {
+  const k = key(c.x, c.y), b = G[k];
+  if (!b) { if (ORE[k]) { addInv(ORE[k], 1); sfx(420, .04); floats.push({ x: (c.x + .5) * T, y: c.y * T, t: 0, s: '+1 ' + ITEMS[ORE[k]].name.toLowerCase() }); } return; }
+  if (b === HUB) return toast(`Hub: ${Math.ceil(S.hubHp)}/800 health. It smelts hand-mined ore slowly and has a light gun.`);
+  const c0 = contents(b), total = Object.values(c0).reduce((a, v) => a + v, 0);
+  if (b.t === 'asm') { const ks = Object.keys(RECIPES); Object.keys(c0).forEach(i => addInv(i, c0[i])); b.in = {}; b.out = 0; b.busy = 0; b.p = 0; b.r = ks[(ks.indexOf(b.r) + 1) % ks.length]; const R = RECIPES[b.r]; return toast(`Assembler now makes ${ITEMS[b.r].name.toLowerCase()} from ${Object.keys(R.in).map(i => R.in[i] + ' ' + ITEMS[i].name.toLowerCase()).join(' + ')}.`); }
+  if (b.t === 'station') { b.m = b.m ? 0 : 1; return toast(b.m ? 'Station set to Unload: trains drop their cargo here. Take it out with an Arm.' : 'Station set to Load: trains pick up whatever Arms put in here.'); }
+  if (b.t === 'chest') { Object.keys(c0).forEach(i => addInv(i, c0[i])); b.c = {}; return toast(total ? total + ' items sent to the hub.' : 'Chest is empty.'); }
+  if (b.t === 'turret') { const n = Math.min(20 - b.ammo, S.inv.ammo || 0); b.ammo += n; S.inv.ammo = (S.inv.ammo || 0) - n; return toast(n ? `Loaded ${n} ammo. Turret has ${b.ammo}/20.` : b.ammo ? `Turret has ${b.ammo}/20 ammo.` : 'No ammo in the hub. Make some in an Assembler.'); }
+  const s = Object.keys(c0).map(i => c0[i] + ' ' + ITEMS[i].name.toLowerCase()).join(', ');
+  toast(BT[b.t].name + (s ? ' holding ' + s + '.' : '. ' + BT[b.t].tip));
+}
+cv.addEventListener('pointerdown', e => {
+  try { cv.setPointerCapture(e.pointerId); } catch (err) {}
+  ptr.set(e.pointerId, { x: e.clientX, y: e.clientY });
+  if (ptr.size === 2) { const [p, q] = [...ptr.values()]; pinch = { d: Math.hypot(p.x - q.x, p.y - q.y), mx: (p.x + q.x) / 2, my: (p.y + q.y) / 2 }; drag = null; return; }
+  drag = { sx: e.clientX, sy: e.clientY, px: e.clientX, py: e.clientY, moved: false, last: null };
+  if (tool !== 'hand') { const c = cellAt(e); act(c, true); drag.last = c; }
+});
+cv.addEventListener('pointermove', e => {
+  if (!ptr.has(e.pointerId)) return;
+  ptr.set(e.pointerId, { x: e.clientX, y: e.clientY });
+  if (pinch && ptr.size === 2) {
+    const [p, q] = [...ptr.values()], d = Math.hypot(p.x - q.x, p.y - q.y), mx = (p.x + q.x) / 2, my = (p.y + q.y) / 2;
+    cam.x -= (mx - pinch.mx) / cam.z; cam.y -= (my - pinch.my) / cam.z; cam.z = Math.max(0.4, Math.min(2.2, cam.z * d / pinch.d)); pinch = { d, mx, my }; return;
+  }
+  if (!drag) return;
+  if (Math.hypot(e.clientX - drag.sx, e.clientY - drag.sy) > 7) drag.moved = true;
+  if (tool === 'hand') { if (drag.moved) { cam.x -= (e.clientX - drag.px) / cam.z; cam.y -= (e.clientY - drag.py) / cam.z; } drag.px = e.clientX; drag.py = e.clientY; return; }
+  const c = cellAt(e); let n = 0;
+  while (drag.last && (drag.last.x !== c.x || drag.last.y !== c.y) && n++ < 30) {   // fill in cells skipped by a fast finger
+    const dx = Math.sign(c.x - drag.last.x), dy = Math.sign(c.y - drag.last.y), s = dx && Math.abs(c.x - drag.last.x) >= Math.abs(c.y - drag.last.y) ? { x: drag.last.x + dx, y: drag.last.y } : { x: drag.last.x, y: drag.last.y + dy };
+    act(s, false); drag.last = s;
+  }
+});
+function up(e) {
+  if (!ptr.has(e.pointerId)) return;
+  ptr.delete(e.pointerId); if (ptr.size < 2) pinch = null;
+  if (drag && tool === 'hand' && !drag.moved) handTap(cellAt(e));
+  if (!ptr.size) { drag = null; cam.x = Math.max(0, Math.min(N * T, cam.x)); cam.y = Math.max(0, Math.min(N * T, cam.y)); }
+}
+cv.addEventListener('pointerup', up); cv.addEventListener('pointercancel', up);
+cv.addEventListener('wheel', e => { cam.z = Math.max(0.4, Math.min(2.2, cam.z * (e.deltaY < 0 ? 1.1 : 0.9))); }, { passive: true });
+
+// ---------- boot ----------
+function start(data) {
+  load(data);
+  if (S.time > 5) { $('play').textContent = 'Continue'; $('reset').hidden = false; }
+  if (S.hubHp <= 0) newGame();
+  resize(); addEventListener('resize', resize);
+  try { new ResizeObserver(resize).observe(cv.parentNode); } catch (e) {}
+  palette(); hud();
+  let last = performance.now(), hudT = 0, saveT = 0;
+  function frame(now) {
+    const dt = Math.min(0.05, (now - last) / 1000); last = now;
+    if (running && !over && $('sheet').hidden && $('title').hidden && $('end').hidden) for (let i = 0; i < speedMul; i++) update(dt);
+    draw();
+    if ((hudT += dt) > 0.2) { hudT = 0; hud(); }
+    if ((saveT += dt) > 8) { saveT = 0; if (!over) save(); }
+    requestAnimationFrame(frame);
+  }
+  requestAnimationFrame(frame);
+  document.addEventListener('visibilitychange', () => { if (!over) save(); });
+}
+window.__fl = { addTrain: (x, y) => addTrain(x, y, true), speed: n => speedMul = n, state: () => S, place: (t, x, y, d) => place(t, x, y, d, true), grid: () => G, ore: () => ORE, enemies: () => enemies, cam };
+if (window.claude && window.claude.hot) window.claude.hot.snapshot(() => { save(); return S; });
+if (window.claude && window.claude.hot && window.claude.hot.ready) window.claude.hot.ready(start); else start({});
+if ('serviceWorker' in navigator) { try { navigator.serviceWorker.register('sw.js').catch(function () {}); } catch (e) {} }
+}
+</script>
+</body></html>
