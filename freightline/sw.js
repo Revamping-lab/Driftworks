@@ -1,5 +1,5 @@
 // Freightline service worker (own cache, separate from the Driftworks root game).
-const V = 'freightline-202612190004';
+const V = 'freightline-202612190005';
 const CORE = ['./', 'index.html', 'manifest.webmanifest', 'icon-192.png', 'icon-512.png', 'apple-touch-icon.png',
   'art/hub.jpg', 'art/port.jpg', 'art/warehouse.jpg', 'art/port-strip.jpg', 'art/hub-strip.jpg'];
 self.addEventListener('install', e => {

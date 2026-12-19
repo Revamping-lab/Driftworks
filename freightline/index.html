@@ -3,7 +3,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
 <meta name="theme-color" content="#0d151a">
 <title>Freightline</title>
-<meta name="claude:search" content="Freightline is a supply-chain logistics game made for phones. You tap buildings to drive a truck: collect timber and ore at the port, haul them to storage bins, feed the sawmill, smelter and assembly plant, store the finished goods in the warehouse, and ship them out to fill orders. You can also lay conveyor belts and splitters between buildings. Earnings buy a bigger truck, hired drivers who run routes for you, larger bins and faster factories. It is a top-down hauling and factory-chain game drawn as a night-time automated yard between a sunset port and a distribution center.">
+<meta name="claude:search" content="Freightline is a supply-chain logistics game made for phones. You run three connected facilities, a port, a warehouse and a distribution center, and tap buildings to drive a truck between them: collect timber and ore at the port, haul them to storage bins, feed the sawmill, smelter and assembly plant, store the finished goods in the warehouse, and ship them out to fill orders. You can also lay conveyor belts and splitters between buildings. Earnings buy a bigger truck, hired drivers who run routes for you, larger bins and faster factories. It is a top-down hauling and factory-chain game drawn as a night-time automated yard between a sunset port and a distribution center.">
 <meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent"><meta name="apple-mobile-web-app-title" content="Freightline">
 <link rel="manifest" href="manifest.webmanifest"><link rel="icon" href="icon-192.png"><link rel="apple-touch-icon" href="apple-touch-icon.png">
@@ -21,6 +21,12 @@ button{font:inherit;color:inherit;cursor:pointer;border:0}
 #goal{flex:1;min-width:0;font-size:13px;line-height:1.25;background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:6px 10px}
 #goal b{color:var(--cyan)}
 .ib{width:44px;height:44px;border-radius:12px;background:var(--panel);border:1px solid var(--line);font-size:13px;font-weight:700;flex:none}
+#tabs{display:flex;gap:6px;padding:0 10px 4px}
+#tabs button{flex:1;min-width:0;min-height:44px;border-radius:10px;background:var(--panel);border:1px solid var(--line);font-weight:700;font-size:13px}
+#tabs .sel{background:#12313d;border-color:var(--cyan);color:#bff0ff}
+#tabs .pulse{border-color:var(--amber);color:var(--amber);animation:pulse 1s infinite alternate}
+@keyframes pulse{to{background:#3a2a10}}
+@media (prefers-reduced-motion:reduce){#tabs .pulse{animation:none}}
 #stats{display:flex;gap:8px;padding:2px 10px 4px;font-size:13px;font-weight:600}
 #stats span{flex:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:4px 10px}
 #stats .bad{color:#ff8a6a;border-color:#ff5a4a}
@@ -45,8 +51,8 @@ button{font:inherit;color:inherit;cursor:pointer;border:0}
 .ov h1{font-size:44px;line-height:1.05;margin:0 0 6px;letter-spacing:.02em}
 .ov h1 span{color:var(--amber)}
 .ov p{font-size:16px;line-height:1.45;margin:0 0 14px;max-width:34em;color:#dfe9ec}
-.steps{display:grid;gap:6px;margin:0 0 16px;padding:0;list-style:none;font-size:15px;max-width:34em}
-.steps li{background:rgba(10,18,24,.78);border:1px solid var(--line);border-radius:10px;padding:8px 10px}
+.steps{display:grid;gap:5px;margin:0 0 14px;padding:0;list-style:none;font-size:14px;line-height:1.3;max-width:34em}
+.steps li{background:rgba(10,18,24,.78);border:1px solid var(--line);border-radius:10px;padding:6px 10px}
 .steps b{color:var(--amber)}
 .big{background:var(--amber);color:#1b1206;font-weight:700;font-size:18px;border-radius:14px;min-height:54px;width:100%;max-width:34em}
 .ghost{background:rgba(20,30,36,.85);border:1px solid var(--line);font-weight:600;font-size:15px;border-radius:14px;min-height:48px;width:100%;max-width:34em;margin-top:8px}
@@ -71,6 +77,7 @@ button{font:inherit;color:inherit;cursor:pointer;border:0}
     <button class="ib" id="mute" aria-label="Sound on or off">♪</button>
   </div>
   <div id="stats"><span id="pw"></span><span id="rp"></span></div>
+  <div id="tabs"><button data-v="0">Port</button><button data-v="1">Warehouse</button><button data-v="2">Distribution</button><button data-v="net">Network</button></div>
   <div id="wrap"><canvas id="c"></canvas><div id="toast"></div></div>
   <div id="bar">
     <div id="cargo"></div>
@@ -89,11 +96,11 @@ button{font:inherit;color:inherit;cursor:pointer;border:0}
 
 <div class="ov" id="title">
   <h1>FREIGHT<span>LINE</span></h1>
-  <p>Run the whole supply chain yourself, then hire drivers to run it for you.</p>
+  <p>Run a port, a warehouse and a distribution center as one network.</p>
   <ul class="steps">
-    <li><b>1.</b> Tap the Timber dock to drive there and load timber.</li>
-    <li><b>2.</b> Haul it to the storage bin, then from the bin to the factory.</li>
-    <li><b>3.</b> Take finished goods to the warehouse, then to the Distribution center to fill orders.</li>
+    <li><b>1.</b> Ships unload raw cargo at the Port. Tap a dock to drive your truck there and load up.</li>
+    <li><b>2.</b> Use the tabs to switch facility. Haul the cargo down the highway to the Warehouse bins and feed the factories.</li>
+    <li><b>3.</b> Take finished goods to the Distribution center and fill the customer orders.</li>
     <li><b>4.</b> Tap Build to lay conveyors and splitters that move cargo for you.</li>
     <li><b>5.</b> Ships bring raw cargo on a schedule, orders have deadlines, and machines need solar power.</li>
   </ul>
@@ -126,32 +133,51 @@ const W = 360, H = 575;
 const HY = [115, 230, 350, 465];                     // horizontal roads
 const VS = [{x:20,a:0,b:3},{x:340,a:0,b:3},{x:180,a:0,b:1},{x:125,a:1,b:3},{x:235,a:1,b:3}]; // vertical roads between HY[a]..HY[b]
 // g = unlock group (0 open from the start)
-const BLD = [
-  { id:'forest',    kind:'site', item:'timber', name:'Timber dock',     x:70,  y:58,  w:96, h:76, door:[70,115],  g:0 },
-  { id:'quarry',    kind:'site', item:'ore',    name:'Ore dock',     x:290, y:58,  w:96, h:76, door:[290,115], g:1 },
-  { id:'binTimber', kind:'bin',  item:'timber', name:'Timber bin',  x:110, y:172, w:66, h:66, door:[110,230], g:0 },
-  { id:'binOre',    kind:'bin',  item:'ore',    name:'Ore bin',     x:250, y:172, w:66, h:66, door:[250,230], g:1 },
-  { id:'sawmill',   kind:'fac',  in:{timber:2}, out:'planks', time:3,   name:'Sawmill',  x:66,  y:291, w:80, h:74, door:[66,230],  g:0 },
-  { id:'assembly',  kind:'fac',  in:{planks:1,steel:1}, out:'tools', time:5, name:'Assembly', x:180, y:291, w:80, h:74, door:[180,230], g:2 },
-  { id:'smelter',   kind:'fac',  in:{ore:2},    out:'steel',  time:4,   name:'Smelter',  x:294, y:291, w:80, h:74, door:[294,230], g:1 },
-  { id:'binPlanks', kind:'bin',  item:'planks', name:'Planks bin',  x:66,  y:407, w:74, h:66, door:[66,350],  g:0 },
-  { id:'binTools',  kind:'bin',  item:'tools',  name:'Tools bin',   x:180, y:407, w:74, h:66, door:[180,350], g:2 },
-  { id:'binSteel',  kind:'bin',  item:'steel',  name:'Steel bin',   x:294, y:407, w:74, h:66, door:[294,350], g:1 },
-  { id:'ship',      kind:'ship', name:'Distribution center',                 x:180, y:522, w:330, h:84, door:[180,465], g:0 }
+// three facilities on one highway; ox is each one's place in the world
+const DIST = [
+  { name:'Port',         ox:-1000, img:'port',  dim:0.6 },
+  { name:'Warehouse',    ox:0,     img:'floor', dim:0.34 },
+  { name:'Distribution', ox:1000,  img:'hub',   dim:0.55 }
 ];
+// d = facility, g = unlock group (0 open from the start); x, y and door are local to the facility until shifted below
+const BLD = [
+  { id:'forest',    d:0, kind:'site', item:'timber', name:'Timber dock',  x:70,  y:58,  w:96, h:76, door:[70,115],  g:0 },
+  { id:'quarry',    d:0, kind:'site', item:'ore',    name:'Ore dock',     x:290, y:58,  w:96, h:76, door:[290,115], g:1 },
+  { id:'pTimber',   d:0, kind:'bin',  item:'timber', name:'Timber yard',  x:66,  y:291, w:74, h:66, door:[66,230],  g:0 },
+  { id:'pOre',      d:0, kind:'bin',  item:'ore',    name:'Ore yard',     x:294, y:291, w:74, h:66, door:[294,230], g:1 },
+  { id:'binTimber', d:1, kind:'bin',  item:'timber', name:'Timber bin',   x:110, y:172, w:66, h:66, door:[110,230], g:0 },
+  { id:'binOre',    d:1, kind:'bin',  item:'ore',    name:'Ore bin',      x:250, y:172, w:66, h:66, door:[250,230], g:1 },
+  { id:'sawmill',   d:1, kind:'fac',  in:{timber:2}, out:'planks', time:3,   name:'Sawmill',  x:66,  y:291, w:80, h:74, door:[66,230],  g:0 },
+  { id:'assembly',  d:1, kind:'fac',  in:{planks:1,steel:1}, out:'tools', time:5, name:'Assembly', x:180, y:291, w:80, h:74, door:[180,230], g:2 },
+  { id:'smelter',   d:1, kind:'fac',  in:{ore:2},    out:'steel',  time:4,   name:'Smelter',  x:294, y:291, w:80, h:74, door:[294,230], g:1 },
+  { id:'binPlanks', d:1, kind:'bin',  item:'planks', name:'Planks bin',   x:66,  y:407, w:74, h:66, door:[66,350],  g:0 },
+  { id:'binTools',  d:1, kind:'bin',  item:'tools',  name:'Tools bin',    x:180, y:407, w:74, h:66, door:[180,350], g:2 },
+  { id:'binSteel',  d:1, kind:'bin',  item:'steel',  name:'Steel bin',    x:294, y:407, w:74, h:66, door:[294,350], g:1 },
+  { id:'dPlanks',   d:2, kind:'bin',  item:'planks', name:'Planks stock', x:66,  y:291, w:74, h:66, door:[66,230],  g:0 },
+  { id:'dTools',    d:2, kind:'bin',  item:'tools',  name:'Tools stock',  x:180, y:291, w:74, h:66, door:[180,230], g:2 },
+  { id:'dSteel',    d:2, kind:'bin',  item:'steel',  name:'Steel stock',  x:294, y:291, w:74, h:66, door:[294,230], g:1 },
+  { id:'ship',      d:2, kind:'ship', name:'Order docks',                 x:180, y:522, w:330, h:84, door:[180,465], g:0 }
+];
+BLD.forEach(b => { const o = DIST[b.d].ox; b.x += o; b.door = [b.door[0] + o, b.door[1]]; });
 const B = {}; BLD.forEach(b => B[b.id] = b);
 const GROUPS = { 1: { cost: 150, name: 'Ore dock, Smelter and bins' }, 2: { cost: 600, name: 'Assembly plant and Tools bin' } };
+// long = highway route between facilities, driven by a bigger truck
 const ROUTES = [
-  { id:'r1', from:'forest',    to:'binTimber', item:'timber', g:0 },
+  { id:'r1', from:'forest',    to:'pTimber',   item:'timber', g:0 },
+  { id:'h1', from:'pTimber',   to:'binTimber', item:'timber', g:0, long:1 },
   { id:'r3', from:'binTimber', to:'sawmill',   item:'timber', g:0 },
   { id:'r5', from:'sawmill',   to:'binPlanks', item:'planks', g:0 },
+  { id:'h3', from:'binPlanks', to:'dPlanks',   item:'planks', g:0, long:1 },
   { id:'rs', from:null,        to:'ship',      item:null,     g:0 },
-  { id:'r2', from:'quarry',    to:'binOre',    item:'ore',    g:1 },
+  { id:'r2', from:'quarry',    to:'pOre',      item:'ore',    g:1 },
+  { id:'h2', from:'pOre',      to:'binOre',    item:'ore',    g:1, long:1 },
   { id:'r4', from:'binOre',    to:'smelter',   item:'ore',    g:1 },
   { id:'r6', from:'smelter',   to:'binSteel',  item:'steel',  g:1 },
+  { id:'h4', from:'binSteel',  to:'dSteel',    item:'steel',  g:1, long:1 },
   { id:'r7', from:'binPlanks', to:'assembly',  item:'planks', g:2 },
   { id:'r8', from:'binSteel',  to:'assembly',  item:'steel',  g:2 },
-  { id:'r9', from:'assembly',  to:'binTools',  item:'tools',  g:2 }
+  { id:'r9', from:'assembly',  to:'binTools',  item:'tools',  g:2 },
+  { id:'h5', from:'binTools',  to:'dTools',    item:'tools',  g:2, long:1 }
 ];
 const UPS = {
   cap:  { name:'Truck size',      base:100, mul:1.6, max:6, text:l => `Your truck carries ${4 + l}` },
@@ -165,7 +191,7 @@ const UPS = {
   hull: { name:'Bigger ships',    base:160, mul:1.6, max:4, text:l => `Each ship unloads ${8 + l * 4} and the quay holds ${16 + l * 8}` }
 };
 const OBJ = [
-  { text:'Ship 8 planks',                  prog:s => [s.shipped.planks, 8],   bonus:50 },
+  { text:'Deliver 8 planks to the order docks in Distribution',                 prog:s => [s.shipped.planks, 8],   bonus:50 },
   { text:'Build a conveyor: tap Build, then drag from one building to the next', prog:s => [Object.keys(s.belts).length, 3], bonus:60 },
   { text:'Unlock the Ore dock and Smelter (tap them)', prog:s => [s.un[1] ? 1 : 0, 1], bonus:0 },
   { text:'Ship 10 steel',                  prog:s => [s.shipped.steel, 10],   bonus:100 },
@@ -179,14 +205,18 @@ const nodes = {};
 const key = (x, y) => x + ',' + y;
 function node(x, y) { return nodes[key(x, y)] || (nodes[key(x, y)] = { x, y, adj: [] }); }
 function link(a, b) { a.adj.push(b); b.adj.push(a); }
-HY.forEach((y, i) => {
-  const xs = new Set();
-  VS.forEach(v => { if (v.a <= i && i <= v.b) xs.add(v.x); });
-  BLD.forEach(b => { if (b.door[1] === y) xs.add(b.door[0]); });
-  const s = [...xs].sort((p, q) => p - q);
-  for (let k = 0; k < s.length - 1; k++) link(node(s[k], y), node(s[k + 1], y));
+DIST.forEach((D, di) => {              // the same street grid in every facility
+  const o = D.ox;
+  HY.forEach((y, i) => {
+    const xs = new Set();
+    VS.forEach(v => { if (v.a <= i && i <= v.b) xs.add(o + v.x); });
+    BLD.forEach(b => { if (b.d === di && b.door[1] === y) xs.add(b.door[0]); });
+    const s = [...xs].sort((p, q) => p - q);
+    for (let k = 0; k < s.length - 1; k++) link(node(s[k], y), node(s[k + 1], y));
+  });
+  VS.forEach(v => { for (let i = v.a; i < v.b; i++) link(node(o + v.x, HY[i]), node(o + v.x, HY[i + 1])); });
+  if (di) link(node(DIST[di - 1].ox + 340, HY[1]), node(o + 20, HY[1]));   // highway to the facility before
 });
-VS.forEach(v => { for (let i = v.a; i < v.b; i++) link(node(v.x, HY[i]), node(v.x, HY[i + 1])); });
 const dist = (a, b) => Math.abs(a.x - b.x) + Math.abs(a.y - b.y);
 function findPath(from, to) {          // Dijkstra over a few dozen nodes
   const d = new Map([[from, 0]]), prev = new Map(), done = new Set();
@@ -252,13 +282,13 @@ function newOrder() {
   let it = goods[Math.floor(Math.random() * goods.length)];
   if (want && goods.includes(want) && !S.orders.some(o => o.item === want && !o.gone)) it = want;
   const qty = it === 'tools' ? 2 + Math.floor(Math.random() * 4) : 4 + Math.floor(Math.random() * 5);
-  const T = it === 'tools' ? 70 + qty * 26 : 45 + qty * 15;   // delivery window in seconds
+  const T = it === 'tools' ? 90 + qty * 30 : 70 + qty * 20;   // delivery window in seconds
   return { item: it, qty, done: 0, bonus: Math.round(qty * ITEMS[it].price * 0.25), t: T, T };
 }
 
 // ---------- trucks ----------
 function makeTruck(route) {
-  const start = route ? B[route.to === 'ship' ? 'binPlanks' : route.from] : B.forest;
+  const start = route ? B[route.to === 'ship' ? 'dPlanks' : route.from] : B.forest;
   const n = doorNode(start);
   return { x: n.x, y: n.y, at: n, prev: n, path: [], ang: 0, cargo: { item: null, n: 0, from: null }, route, phase: 'toFrom', from: route && route.from ? B[route.from] : null, t: 0, wait: 0, b: null, act: null };
 }
@@ -276,10 +306,10 @@ function send(t, b) {
 function move(t, speed, dt) {          // returns true once parked at the destination
   let step = speed * dt;
   while (t.path.length && step > 0) {
-    const n = t.path[0], dx = n.x - t.x, dy = n.y - t.y, d = Math.hypot(dx, dy);
-    if (d > 0.01) t.ang = Math.atan2(dy, dx);
+    const n = t.path[0], dx = n.x - t.x, dy = n.y - t.y, d0 = Math.hypot(dx, dy), hw = Math.abs(n.x - t.prev.x) > 400 ? 3 : 1, d = d0 / hw;   // highways are three times as fast
+    if (d0 > 0.01) t.ang = Math.atan2(dy, dx);
     if (d <= step) { t.x = n.x; t.y = n.y; step -= d; t.prev = t.at = n; t.path.shift(); }
-    else { t.x += dx / d * step; t.y += dy / d * step; step = 0; }
+    else { t.x += dx / d0 * step * hw; t.y += dy / d0 * step * hw; step = 0; }
   }
   return !t.path.length;
 }
@@ -303,11 +333,11 @@ function arrive() {                    // the player's truck decides what to do 
   else toast(b.kind === 'ship' ? 'Bring finished goods here to fill orders.' : 'Nothing to do here yet.');
 }
 function updateHelper(t, dt) {
-  const cap = 2 + S.up.fcap, speed = power.f * 78 * (1 + S.up.fspd * 0.15), r = t.route, c = t.cargo;
+  const cap = (2 + S.up.fcap) * (t.route.long ? 4 : 1), speed = power.f * 78 * (1 + S.up.fspd * 0.15), r = t.route, c = t.cargo;
   if (t.phase === 'toFrom') {
     if (!r.from) {                     // shipping driver: pick whatever the orders need
       let best = null, bn = 0;
-      ['planks', 'steel', 'tools'].forEach(it => { const bin = BLD.find(b => b.kind === 'bin' && b.item === it); const n = Math.min(need(it), avail(bin, it)); if (open(bin) && n > bn) { bn = n; best = bin; } });
+      ['planks', 'steel', 'tools'].forEach(it => { const bin = B['d' + it[0].toUpperCase() + it.slice(1)]; const n = Math.min(need(it), avail(bin, it)); if (open(bin) && n > bn) { bn = n; best = bin; } });
       if (!best) return; t.from = best;
     }
     if (t.b !== t.from) send(t, t.from);
@@ -332,10 +362,10 @@ const CELL = 20, COLS = 18, ROWS = 29, DV = [[1, 0], [0, 1], [-1, 0], [0, -1]]; 
 const BELT_COST = 15, SPLIT_COST = 40, PRIO_COST = 60;
 const ck = (c, r) => c + ',' + r;
 const cellB = {};                      // which building covers each grid cell
-for (let c = 0; c < COLS; c++) for (let r = 0; r < ROWS; r++) {
-  const x = c * CELL + 10, y = r * CELL + 10, b = BLD.find(b => Math.abs(x - b.x) <= b.w / 2 + 1 && Math.abs(y - b.y) <= b.h / 2 + 1);
+DIST.forEach(D => { for (let lc = 0; lc < COLS; lc++) for (let r = 0; r < ROWS; r++) {
+  const c = lc + D.ox / CELL, x = c * CELL + 10, y = r * CELL + 10, b = BLD.find(b => Math.abs(x - b.x) <= b.w / 2 + 1 && Math.abs(y - b.y) <= b.h / 2 + 1);
   if (b) cellB[ck(c, r)] = b;
-}
+} });
 function updateBelts(dt) {
   for (const k in S.belts) {
     const t = S.belts[k], p = k.split(','), c = +p[0], r = +p[1];
@@ -365,7 +395,8 @@ function updateBelts(dt) {
 let build = null, dragging = false, lastCell = null, lastDir = 1;
 function pay(n) { if (S.money < n) { toast(`You need $${n} for that.`); return false; } S.money -= n; return true; }
 function applyCell(c, r) {
-  if (c < 0 || c >= COLS || r < 0 || r >= ROWS) return;
+  const lc = c - DIST[view].ox / CELL;
+  if (lc < 0 || lc >= COLS || r < 0 || r >= ROWS) return;
   const k = ck(c, r), cur = { k, c, r, b: !!cellB[k] };
   if (lastCell && lastCell.k === k) return;
   const near = lastCell && Math.abs(lastCell.c - c) + Math.abs(lastCell.r - r) === 1;
@@ -399,6 +430,7 @@ function dragTo(c, r) {                // fill in skipped cells when the finger 
 
 // ---------- simulation ----------
 const power = { draw: 0, cap: 24, f: 1 };
+let view = 0, net = false, hintD = -1;   // which facility is on screen, or the network map
 let floats = [], clock = 0, speedMul = 1, running = false;
 function update(dt) {
   clock += dt;
@@ -453,13 +485,13 @@ function update(dt) {
   floats = floats.filter(f => (f.t += dt) < 1.3);
   // objectives
   const o = OBJ[S.obj];
-  if (o) { const [a, n] = o.prog(S); if (a >= n) { S.obj++; if (o.bonus) earn(o.bonus, W / 2, 250, 'Goal reached +$' + o.bonus); sfx(990, .25); if (!OBJ[S.obj] && !S.won) { S.won = true; $('win').hidden = false; } } }
+  if (o) { const [a, n] = o.prog(S); if (a >= n) { S.obj++; if (o.bonus) earn(o.bonus, DIST[view].ox + W / 2, 250, 'Goal reached +$' + o.bonus); sfx(990, .25); if (!OBJ[S.obj] && !S.won) { S.won = true; $('win').hidden = false; } } }
 }
 
 // ---------- drawing ----------
 const cv = document.getElementById('c'), g = cv.getContext('2d');
 const IMG = {};
-[['port', 'art/port-strip.jpg'], ['hub', 'art/hub-strip.jpg'], ['floor', 'art/warehouse.jpg']].forEach(([n, src]) => { const im = new Image(); im.src = src; IMG[n] = im; });
+[['port', 'art/port.jpg'], ['hub', 'art/hub.jpg'], ['floor', 'art/warehouse.jpg']].forEach(([n, src]) => { const im = new Image(); im.src = src; IMG[n] = im; });
 const ok = im => im.complete && im.naturalWidth > 0;
 let sc = 1, ox = 0, oy = 0;
 function resize() {
@@ -488,27 +520,27 @@ function cover(im, x, y, w, h) {       // draw an image cropped to fill a box
   g.drawImage(im, (im.naturalWidth - sw) / 2, (im.naturalHeight - sh) / 2, sw, sh, x, y, w, h);
 }
 function fade(y0, y1, c0, c1) { const l = g.createLinearGradient(0, y0, 0, y1); l.addColorStop(0, c0); l.addColorStop(1, c1); g.fillStyle = l; g.fillRect(4, Math.min(y0, y1), W - 8, Math.abs(y1 - y0)); }
-function drawGround() {
+function drawGround() {                // each facility sits on its own piece of the player's art
+  const D = DIST[view], im = IMG[D.img];
   g.save(); rr(4, 4, W - 8, H - 8, 14); g.fillStyle = '#081016'; g.fill(); g.clip();
-  // automated warehouse floor, from the player's own image, kept dim so the machines read
-  if (ok(IMG.floor)) { g.globalAlpha = 0.34; cover(IMG.floor, 4, 96, W - 8, 388); g.globalAlpha = 1; }
-  g.strokeStyle = 'rgba(76,211,255,.05)'; g.lineWidth = 1; g.beginPath(); for (let x = 20; x < W; x += 20) { g.moveTo(x, 100); g.lineTo(x, 480); } for (let y = 100; y < 480; y += 20) { g.moveTo(6, y); g.lineTo(W - 6, y); } g.stroke();
-  // port at sunset along the top
-  if (ok(IMG.port)) g.drawImage(IMG.port, 4, 4, W - 8, 98); else fade(4, 102, '#e0803a', '#3a2a3a');
-  fade(74, 106, 'rgba(8,16,22,0)', 'rgba(8,16,22,1)');
-  // distribution center along the bottom
-  if (ok(IMG.hub)) g.drawImage(IMG.hub, 4, 478, W - 8, 93); else fade(478, 571, '#1a3350', '#0c1a2a');
-  fade(500, 474, 'rgba(8,16,22,0)', 'rgba(8,16,22,1)');
+  if (ok(im)) { g.globalAlpha = D.dim; cover(im, 4, 4, W - 8, H - 8); g.globalAlpha = 1; }
+  g.strokeStyle = 'rgba(76,211,255,.05)'; g.lineWidth = 1; g.beginPath(); for (let x = 20; x < W; x += 20) { g.moveTo(x, 6); g.lineTo(x, H - 6); } for (let y = 15; y < H; y += 20) { g.moveTo(6, y); g.lineTo(W - 6, y); } g.stroke();
   g.restore();
 }
 function drawRoads() {
-  g.lineCap = 'round';
-  const seg = (w, col, dash) => { g.lineWidth = w; g.strokeStyle = col; g.setLineDash(dash || []); g.beginPath(); HY.forEach(y => { g.moveTo(20, y); g.lineTo(340, y); }); VS.forEach(v => { g.moveTo(v.x, HY[v.a]); g.lineTo(v.x, HY[v.b]); }); g.stroke(); };
+  const o = DIST[view].ox; g.lineCap = 'round';
+  const seg = (w, col, dash) => {
+    g.lineWidth = w; g.strokeStyle = col; g.setLineDash(dash || []); g.beginPath();
+    HY.forEach(y => { g.moveTo(o + 20, y); g.lineTo(o + 340, y); }); VS.forEach(v => { g.moveTo(o + v.x, HY[v.a]); g.lineTo(o + v.x, HY[v.b]); });
+    if (view > 0) { g.moveTo(o - 12, HY[1]); g.lineTo(o + 20, HY[1]); } if (view < 2) { g.moveTo(o + 340, HY[1]); g.lineTo(o + 372, HY[1]); }   // highway exits
+    g.stroke();
+  };
   seg(21, 'rgba(4,8,11,.9)'); seg(17, '#1c272e'); seg(1.2, 'rgba(255,190,90,.55)', [5, 7]); g.setLineDash([]);
-  // amber lane lamps at the junctions
   g.save(); glow('#ffab35', 9); g.fillStyle = '#ffc56a';
-  HY.forEach((y, i) => VS.forEach(v => { if (v.a <= i && i <= v.b) { g.beginPath(); g.arc(v.x, y, 2.2, 0, 7); g.fill(); } }));
+  HY.forEach((y, i) => VS.forEach(v => { if (v.a <= i && i <= v.b) { g.beginPath(); g.arc(o + v.x, y, 2.2, 0, 7); g.fill(); } }));
   g.restore();
+  const sign = (x, s) => { rr(x - 33, HY[1] - 27, 66, 15, 7); g.fillStyle = 'rgba(6,40,24,.92)'; g.fill(); g.strokeStyle = '#7be3a4'; g.lineWidth = 1; g.stroke(); text(s, x, HY[1] - 19, 9, '#d6ffe6'); };
+  if (view > 0) sign(o + 40, '‹ ' + DIST[view - 1].name); if (view < 2) sign(o + 320, DIST[view + 1].name + ' ›');
 }
 const CONT = ['#c8452f', '#2f6fb5', '#e08a2a', '#3f9a6a', '#b23a52'];
 function panel(b, stroke, fill) { g.save(); glow(stroke, 8); rr(b.x - b.w / 2, b.y - b.h / 2, b.w, b.h, 8); g.fillStyle = fill || 'rgba(9,17,23,.88)'; g.fill(); g.lineWidth = 1.4; g.strokeStyle = stroke; g.stroke(); g.restore(); }
@@ -549,9 +581,9 @@ function drawBuilding(b) {
     if (b.busy) { g.save(); glow('#4cd3ff', 6); rr(L + 6, T + 51, (b.w - 12) * b.prog, 5, 2.5); g.fillStyle = '#4cd3ff'; g.fill(); g.restore(); }
     text('→', L + 10, T + 64, 10, '#9db0b8'); pips(b.out, S.fout[b.id] || 0, FCAP, L + 22, T + 64, 6);
   } else {                             // distribution center: the photo strip is the building
-    g.save(); glow('#4cd3ff', 8); rr(L, T, b.w, b.h, 8); g.strokeStyle = 'rgba(76,211,255,.8)'; g.lineWidth = 1.4; g.stroke(); g.restore();
+    g.save(); glow('#4cd3ff', 8); rr(L, T, b.w, b.h, 8); g.fillStyle = 'rgba(9,17,23,.72)'; g.fill(); g.strokeStyle = 'rgba(76,211,255,.8)'; g.lineWidth = 1.4; g.stroke(); g.restore();
     rr(b.x - 78, T + 3, 156, 15, 7); g.fillStyle = 'rgba(6,12,18,.8)'; g.fill();
-    text('Distribution center · orders', b.x, T + 11, 10, '#8fe6ff');
+    text('Order docks · customer orders', b.x, T + 11, 10, '#8fe6ff');
     const n = S.orders.length, cw = 98;
     S.orders.forEach((o, i) => {
       const cx = b.x + (i - (n - 1) / 2) * (cw + 8), cy = b.y + 12;
@@ -596,9 +628,9 @@ function drawBelts() {
   }
 }
 function drawBuildGrid() {
-  g.fillStyle = 'rgba(143,230,255,.28)';
-  for (let c = 0; c < COLS; c++) for (let r = 0; r < ROWS; r++) if (!cellB[ck(c, r)] && !S.belts[ck(c, r)]) g.fillRect(c * CELL + 9, r * CELL + 9, 2, 2);
-  BLD.forEach(b => { if (!open(b)) return; g.strokeStyle = 'rgba(255,171,53,.9)'; g.lineWidth = 1.5; g.setLineDash([4, 3]); rr(b.x - b.w / 2 - 3, b.y - b.h / 2 - 3, b.w + 6, b.h + 6, 10); g.stroke(); g.setLineDash([]); });
+  const c0 = DIST[view].ox / CELL; g.fillStyle = 'rgba(143,230,255,.28)';
+  for (let c = c0; c < c0 + COLS; c++) for (let r = 0; r < ROWS; r++) if (!cellB[ck(c, r)] && !S.belts[ck(c, r)]) g.fillRect(c * CELL + 9, r * CELL + 9, 2, 2);
+  BLD.forEach(b => { if (!open(b) || b.d !== view) return; g.strokeStyle = 'rgba(255,171,53,.9)'; g.lineWidth = 1.5; g.setLineDash([4, 3]); rr(b.x - b.w / 2 - 3, b.y - b.h / 2 - 3, b.w + 6, b.h + 6, 10); g.stroke(); g.setLineDash([]); });
 }
 function drawTruck(t, mine) {          // white electric box truck, seen from above
   const s = mine ? 1.25 : 1;
@@ -633,17 +665,47 @@ function hintTarget() {                // first-minutes guidance: which building
   if ((S.stock.binTimber || 0) >= 2 && ((S.fin.sawmill || {}).timber || 0) < 2) return B.binTimber;
   return B.forest;
 }
+function drawNet() {                   // the whole network: three facilities on one highway
+  rr(4, 4, W - 8, H - 8, 14); g.fillStyle = '#081016'; g.fill();
+  const cy = i => 101 + i * 188;
+  g.lineCap = 'round'; [[21, 'rgba(4,8,11,.9)'], [15, '#1c272e']].forEach(([w, c]) => { g.lineWidth = w; g.strokeStyle = c; g.beginPath(); g.moveTo(32, cy(0)); g.lineTo(32, cy(2)); g.stroke(); });
+  g.setLineDash([5, 7]); g.lineWidth = 1.2; g.strokeStyle = 'rgba(255,190,90,.55)'; g.beginPath(); g.moveTo(32, cy(0)); g.lineTo(32, cy(2)); g.stroke(); g.setLineDash([]);
+  DIST.forEach((D, i) => {
+    const y = 14 + i * 188, h = 174, im = IMG[D.img];
+    g.strokeStyle = '#1c272e'; g.lineWidth = 9; g.beginPath(); g.moveTo(32, cy(i)); g.lineTo(64, cy(i)); g.stroke();
+    g.save(); rr(60, y, 292, h, 12); g.fillStyle = '#0c151b'; g.fill(); g.clip();
+    if (ok(im)) { g.globalAlpha = 0.75; cover(im, 60, y, 292, h); g.globalAlpha = 1; }
+    const l = g.createLinearGradient(0, y, 0, y + h); l.addColorStop(0, 'rgba(6,12,18,.75)'); l.addColorStop(.35, 'rgba(6,12,18,.1)'); l.addColorStop(.6, 'rgba(6,12,18,.75)'); l.addColorStop(1, 'rgba(6,12,18,.95)'); g.fillStyle = l; g.fillRect(60, y, 292, h);
+    g.restore();
+    g.save(); glow('#4cd3ff', 8); rr(60, y, 292, h, 12); g.strokeStyle = i === view ? '#ffab35' : 'rgba(76,211,255,.8)'; g.lineWidth = 1.5; g.stroke(); g.restore();
+    text(D.name, 74, y + 20, 17, '#fff', 'left'); text('Tap to open', 340, y + 20, 10, '#8fe6ff', 'right');
+    let k = 0;
+    BLD.forEach(b => { if (b.d !== i || !open(b) || (b.kind !== 'bin' && b.kind !== 'site')) return;
+      const n = b.kind === 'site' ? Math.floor(S.pile[b.id] || 0) : S.stock[b.id] || 0, x = 72 + (k % 3) * 94, yy = y + h - 20 - Math.floor(k / 3) * 24 - (i === 2 ? 24 : 0); k++;
+      rr(x, yy - 10, 88, 20, 6); g.fillStyle = 'rgba(0,0,0,.6)'; g.fill(); icon(b.item, x + 12, yy, 5.5); text((b.kind === 'site' ? 'Quay ' : 'Bin ') + n, x + 24, yy, 10, '#eaf2f4', 'left'); });
+    if (i === 2) text(S.orders.filter(o => !o.gone).map(o => ITEMS[o.item].name + ' ' + o.done + '/' + o.qty).join('  ·  '), 74, y + h - 14, 10.5, '#ffd27a', 'left');
+  });
+  [player, ...helpers].forEach(t => {    // every truck as a dot on the highway
+    const mine = t === player, y = cy(1) + (t.x - 180) / 1000 * 188;
+    g.save(); glow(mine ? '#ffab35' : '#bfe6ff', 8); g.fillStyle = mine ? '#ffab35' : '#eef3f6'; g.beginPath(); g.arc(mine ? 32 : 26 + (t.route.id.charCodeAt(1) % 3) * 6, y, mine ? 5.5 : 3.2, 0, 7); g.fill(); g.restore();
+  });
+}
 function draw() {
   g.save(); g.setTransform(1, 0, 0, 1, 0, 0); g.fillStyle = '#070d11'; g.fillRect(0, 0, cv.width, cv.height); g.restore();
-  drawGround(); drawRoads(); drawBelts();
-  BLD.forEach(drawBuilding);
+  const h = hintTarget(); hintD = h ? h.d : -1;
+  if (net) return drawNet();
+  const o = DIST[view].ox;
+  drawGround();
+  g.save(); rr(4, 4, W - 8, H - 8, 14); g.clip(); g.translate(-o, 0);
+  drawRoads(); drawBelts();
+  BLD.forEach(b => { if (b.d === view) drawBuilding(b); });
   if (build) drawBuildGrid();
-  const h = hintTarget();
-  if (h && player.b !== h) { const p = (clock * 1.2) % 1; g.strokeStyle = `rgba(76,211,255,${1 - p})`; g.lineWidth = 3; rr(h.x - h.w / 2 - 4 - p * 8, h.y - h.h / 2 - 4 - p * 8, h.w + 8 + p * 16, h.h + 8 + p * 16, 12); g.stroke(); rr(h.x - 26, h.y + h.h / 2 + 3, 52, 15, 7); g.fillStyle = 'rgba(0,0,0,.8)'; g.fill(); text('Tap here', h.x, h.y + h.h / 2 + 11, 10.5, '#8fe6ff'); }
+  if (h && h.d === view && player.b !== h) { const p = (clock * 1.2) % 1; g.strokeStyle = `rgba(76,211,255,${1 - p})`; g.lineWidth = 3; rr(h.x - h.w / 2 - 4 - p * 8, h.y - h.h / 2 - 4 - p * 8, h.w + 8 + p * 16, h.h + 8 + p * 16, 12); g.stroke(); rr(h.x - 26, h.y + h.h / 2 + 3, 52, 15, 7); g.fillStyle = 'rgba(0,0,0,.8)'; g.fill(); text('Tap here', h.x, h.y + h.h / 2 + 11, 10.5, '#8fe6ff'); }
   if (player.b && player.path.length) { const d = player.b.door; g.fillStyle = 'rgba(255,171,53,.9)'; g.beginPath(); g.arc(d[0], d[1], 4, 0, 7); g.fill(); }
   helpers.forEach(t => drawTruck(t, false)); drawTruck(player, true);
+  floats.forEach(f => { g.globalAlpha = Math.max(0, 1 - f.t / 1.3); text(f.s, Math.max(o + 70, Math.min(o + W - 70, f.x)), f.y - f.t * 26, 12, '#ffd27a'); g.globalAlpha = 1; });
+  g.restore();
   drawDrones();
-  floats.forEach(f => { g.globalAlpha = Math.max(0, 1 - f.t / 1.3); text(f.s, Math.max(60, Math.min(W - 60, f.x)), f.y - f.t * 26, 12, '#ffd27a'); g.globalAlpha = 1; });
 }
 
 // ---------- UI ----------
@@ -664,19 +726,22 @@ function hud() {
   if (build) gEl.innerHTML = '<b>Build</b> ' + BUILD_TIP[build];
   else if (o) { const [a, n] = o.prog(S); gEl.innerHTML = '<b>Goal</b> ' + o.text + (n > 1 ? ` (${Math.min(a, n)}/${n})` : ''); } else gEl.innerHTML = '<b>Free play</b> Keep the orders flowing.';
   const c = player.cargo, cap = 4 + S.up.cap;
-  $('cargo').innerHTML = 'Your truck<br><b>' + (c.n ? `${c.n}/${cap} ${ITEMS[c.item].name}` : `Empty (holds ${cap})`) + '</b>';
+  const pd = Math.max(0, Math.min(2, Math.round((player.x - 180) / 1000) + 1)), away = Math.abs(player.x - 180 - DIST[pd].ox) > 185;
+  document.querySelectorAll('#tabs button').forEach(b => { b.classList.toggle('sel', net ? b.dataset.v === 'net' : +b.dataset.v === view); b.classList.toggle('pulse', +b.dataset.v === hintD && (net || view !== hintD)); });
+  $('cargo').innerHTML = 'Truck · ' + (away ? 'on the highway' : DIST[pd].name) + '<br><b>' + (c.n ? `${c.n}/${cap} ${ITEMS[c.item].name}` : `Empty (holds ${cap})`) + '</b>';
   $('dump').disabled = !c.n; $('dump').style.opacity = c.n ? 1 : .45;
   $('mute').style.opacity = S.mute ? .4 : 1;
 }
 const cost = k => Math.round(UPS[k].base * Math.pow(UPS[k].mul, S.up[k]) / 10) * 10;
 const hireCost = () => Math.round(60 * Math.pow(1.35, S.helpers.length) / 10) * 10;
-function routeName(r) { return r.from ? `${B[r.from].name} → ${B[r.to].name}` : 'Warehouse bins → Shipping'; }
+function routeName(r) { return r.from ? `${B[r.from].name} → ${B[r.to].name}` : 'Stock bins → Order docks'; }
+function setView(v) { net = v === 'net'; if (net) setBuild(null); else view = +v; lastCell = null; hud(); }
 function renderSheet() {
   const row = (title, sub, label, act, off) => `<div class="row"><div><strong>${title}</strong><small>${sub}</small></div><button data-act="${act}" ${off ? 'disabled' : ''}>${label}</button></div>`;
   const up = k => { const u = UPS[k], l = S.up[k], full = l >= u.max; return row(u.name + ' · level ' + l, u.text(l) + (full ? '' : `. Next: ${u.text(l + 1).toLowerCase()}`), full ? 'Max' : '$' + cost(k), 'up:' + k, full || S.money < cost(k)); };
   let h = '<h3>Your truck</h3>' + up('cap') + up('spd');
   h += '<h3>Hire drivers to run a route for you</h3>';
-  ROUTES.forEach(r => { if (r.g && !S.un[r.g]) return; const has = S.helpers.includes(r.id); h += row(routeName(r), has ? 'A driver is working this route' : (r.from ? `Hauls ${ITEMS[r.item].name.toLowerCase()} back and forth` : 'Carries whatever the open orders need'), has ? 'Hired' : '$' + hireCost(), 'hire:' + r.id, has || S.money < hireCost()); });
+  ROUTES.forEach(r => { if (r.g && !S.un[r.g]) return; const has = S.helpers.includes(r.id); h += row(routeName(r), has ? 'A driver is working this route' : (r.long ? `Highway route, ${DIST[B[r.from].d].name} to ${DIST[B[r.to].d].name}, in a truck four times the size` : r.from ? `Hauls ${ITEMS[r.item].name.toLowerCase()} inside the ${DIST[B[r.from].d].name}` : 'Carries whatever the open orders need'), has ? 'Hired' : '$' + hireCost(), 'hire:' + r.id, has || S.money < hireCost()); });
   h += up('fcap') + up('fspd') + '<h3>Yard</h3>' + up('bin') + up('fac') + up('solar') + '<h3>Port</h3>' + up('berth') + up('hull');
   [1, 2].forEach(n => { if (!S.un[n] && (n === 1 || S.un[1])) h += row('Unlock ' + GROUPS[n].name, n === 1 ? 'Adds ore and steel to your chain' : 'Turns planks and steel into tools', '$' + GROUPS[n].cost, 'un:' + n, S.money < GROUPS[n].cost); });
   $('list').innerHTML = h;
@@ -695,7 +760,9 @@ $('list').addEventListener('click', e => {
   sfx(600, .1); save(); hud(); renderSheet();
 });
 cv.addEventListener('pointerdown', e => {
-  const r = cv.getBoundingClientRect(), x = (e.clientX - r.left - ox) / sc, y = (e.clientY - r.top - oy) / sc;
+  const r = cv.getBoundingClientRect(), y = (e.clientY - r.top - oy) / sc; let x = (e.clientX - r.left - ox) / sc;
+  if (net) { const i = Math.floor((y - 14) / 188); if (i >= 0 && i < 3 && x > 50) { sfx(440, .05); setView(i); } return; }
+  x += DIST[view].ox;
   if (build) { dragging = true; lastCell = null; applyCell(Math.floor(x / CELL), Math.floor(y / CELL)); try { cv.setPointerCapture(e.pointerId); } catch (err) {} return; }
   const b = BLD.find(b => Math.abs(x - b.x) <= b.w / 2 + 7 && Math.abs(y - b.y) <= b.h / 2 + 7);
   if (!b) return;
@@ -704,14 +771,15 @@ cv.addEventListener('pointerdown', e => {
 });
 cv.addEventListener('pointermove', e => {
   if (!build || !dragging) return;
-  const r = cv.getBoundingClientRect(); dragTo(Math.floor((e.clientX - r.left - ox) / sc / CELL), Math.floor((e.clientY - r.top - oy) / sc / CELL));
+  const r = cv.getBoundingClientRect(); dragTo(Math.floor(((e.clientX - r.left - ox) / sc + DIST[view].ox) / CELL), Math.floor((e.clientY - r.top - oy) / sc / CELL));
 });
 addEventListener('pointerup', () => { if (dragging) { dragging = false; save(); } });
 function setBuild(t) {
   build = t; $('bar').hidden = !!t; $('tools').hidden = !t;
   document.querySelectorAll('#tools [data-tool]').forEach(b => b.classList.toggle('sel', b.dataset.tool === t));
 }
-$('buildBtn').onclick = () => setBuild('belt');
+$('buildBtn').onclick = () => { if (net) setView(1); setBuild('belt'); };
+document.querySelectorAll('#tabs button').forEach(b => b.onclick = () => setView(b.dataset.v));
 $('doneBuild').onclick = () => { setBuild(null); save(); };
 document.querySelectorAll('#tools [data-tool]').forEach(b => b.onclick = () => setBuild(b.dataset.tool));
 const BUILD_TIP = { belt: 'Drag from a building to the next one to lay a conveyor. Tap a belt to turn it.', split: 'Tap a spot on a conveyor line. A splitter shares cargo between every belt leading out of it.', prio: 'A priority splitter sends cargo the way its arrow points first, and only the overflow goes down the other belts. Tap it to turn the arrow.', erase: 'Drag over conveyors or splitters to remove them for a full refund.' };
