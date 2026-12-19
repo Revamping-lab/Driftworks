@@ -3,7 +3,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
 <meta name="theme-color" content="#0d151a">
 <title>Freightline</title>
-<meta name="claude:search" content="Freightline is a supply-chain logistics game made for phones. You tap buildings to drive a truck: collect timber and ore, haul them to storage bins, feed the sawmill, smelter and assembly plant, store the finished goods in the warehouse, and ship them out to fill orders. Earnings buy a bigger truck, hired drivers who run routes for you, larger bins and faster factories. It is a top-down hauling and factory-chain game drawn as a night-time industrial yard.">
+<meta name="claude:search" content="Freightline is a supply-chain logistics game made for phones. You tap buildings to drive a truck: collect timber and ore at the port, haul them to storage bins, feed the sawmill, smelter and assembly plant, store the finished goods in the warehouse, and ship them out to fill orders. You can also lay conveyor belts and splitters between buildings. Earnings buy a bigger truck, hired drivers who run routes for you, larger bins and faster factories. It is a top-down hauling and factory-chain game drawn as a night-time automated yard between a sunset port and a distribution center.">
 <meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent"><meta name="apple-mobile-web-app-title" content="Freightline">
 <link rel="manifest" href="manifest.webmanifest"><link rel="icon" href="icon-192.png"><link rel="apple-touch-icon" href="apple-touch-icon.png">
@@ -27,7 +27,13 @@ button{font:inherit;color:inherit;cursor:pointer;border:0}
 #cargo{flex:1;min-width:0;background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:6px 10px;font-size:13px;line-height:1.3}
 #cargo b{font-size:16px}
 #dump{background:#2a363d;border:1px solid var(--line);border-radius:12px;padding:0 12px;font-weight:600;font-size:13px;min-height:48px}
-#upBtn{background:var(--amber);color:#1b1206;border-radius:12px;padding:0 16px;font-weight:700;font-size:15px;min-height:48px}
+#buildBtn{background:#12313d;border:1px solid var(--cyan);color:#bff0ff;border-radius:12px;padding:0 14px;font-weight:700;font-size:15px;min-height:48px}
+#tools{display:flex;gap:8px;padding:6px 10px 10px}
+#tools button{flex:1;min-height:48px;border-radius:12px;background:#1a262d;border:1px solid var(--line);font-weight:700;font-size:14px;line-height:1.15}
+#tools small{display:block;font-size:13px;font-weight:500;color:var(--muted)}
+#tools .sel{border-color:var(--cyan);background:#12313d;color:#bff0ff}
+#tools #doneBuild{background:var(--amber);color:#1b1206;border:0}
+#upBtn{background:var(--amber);color:#1b1206;border-radius:12px;padding:0 12px;font-weight:700;font-size:15px;min-height:48px}
 #toast{position:absolute;left:50%;bottom:10px;transform:translateX(-50%);background:rgba(0,0,0,.82);border:1px solid var(--line);border-radius:10px;padding:8px 12px;font-size:14px;max-width:92%;text-align:center;pointer-events:none;opacity:0;transition:opacity .25s}
 #toast.on{opacity:1}
 .ov{position:fixed;inset:0;z-index:5;display:flex;flex-direction:column;background:#0a1014 center/cover no-repeat;padding:calc(16px + env(safe-area-inset-top)) 18px calc(18px + env(safe-area-inset-bottom))}
@@ -64,8 +70,15 @@ button{font:inherit;color:inherit;cursor:pointer;border:0}
   <div id="wrap"><canvas id="c"></canvas><div id="toast"></div></div>
   <div id="bar">
     <div id="cargo"></div>
-    <button id="dump">Empty truck</button>
+    <button id="dump">Empty</button>
+    <button id="buildBtn">Build</button>
     <button id="upBtn">Upgrades</button>
+  </div>
+  <div id="tools" hidden>
+    <button data-tool="belt">Conveyor<small>$15</small></button>
+    <button data-tool="split">Splitter<small>$40</small></button>
+    <button data-tool="erase">Erase<small>refund</small></button>
+    <button id="doneBuild">Done</button>
   </div>
 </div>
 
@@ -73,9 +86,10 @@ button{font:inherit;color:inherit;cursor:pointer;border:0}
   <h1>FREIGHT<span>LINE</span></h1>
   <p>Run the whole supply chain yourself, then hire drivers to run it for you.</p>
   <ul class="steps">
-    <li><b>1.</b> Tap the Forest to drive there and load timber.</li>
+    <li><b>1.</b> Tap the Timber dock to drive there and load timber.</li>
     <li><b>2.</b> Haul it to the storage bin, then from the bin to the factory.</li>
-    <li><b>3.</b> Take finished goods to the warehouse, then to Shipping to fill orders.</li>
+    <li><b>3.</b> Take finished goods to the warehouse, then to the Distribution center to fill orders.</li>
+    <li><b>4.</b> Tap Build to lay conveyors and splitters that move cargo for you.</li>
   </ul>
   <button class="big" id="play">Play</button>
   <button class="ghost" id="reset" hidden>Start over</button>
@@ -107,8 +121,8 @@ const HY = [115, 230, 350, 465];                     // horizontal roads
 const VS = [{x:20,a:0,b:3},{x:340,a:0,b:3},{x:180,a:0,b:1},{x:125,a:1,b:3},{x:235,a:1,b:3}]; // vertical roads between HY[a]..HY[b]
 // g = unlock group (0 open from the start)
 const BLD = [
-  { id:'forest',    kind:'site', item:'timber', name:'Forest',      x:70,  y:58,  w:96, h:76, door:[70,115],  g:0 },
-  { id:'quarry',    kind:'site', item:'ore',    name:'Quarry',      x:290, y:58,  w:96, h:76, door:[290,115], g:1 },
+  { id:'forest',    kind:'site', item:'timber', name:'Timber dock',     x:70,  y:58,  w:96, h:76, door:[70,115],  g:0 },
+  { id:'quarry',    kind:'site', item:'ore',    name:'Ore dock',     x:290, y:58,  w:96, h:76, door:[290,115], g:1 },
   { id:'binTimber', kind:'bin',  item:'timber', name:'Timber bin',  x:110, y:172, w:66, h:66, door:[110,230], g:0 },
   { id:'binOre',    kind:'bin',  item:'ore',    name:'Ore bin',     x:250, y:172, w:66, h:66, door:[250,230], g:1 },
   { id:'sawmill',   kind:'fac',  in:{timber:2}, out:'planks', time:3,   name:'Sawmill',  x:66,  y:291, w:80, h:74, door:[66,230],  g:0 },
@@ -117,10 +131,10 @@ const BLD = [
   { id:'binPlanks', kind:'bin',  item:'planks', name:'Planks bin',  x:66,  y:407, w:74, h:66, door:[66,350],  g:0 },
   { id:'binTools',  kind:'bin',  item:'tools',  name:'Tools bin',   x:180, y:407, w:74, h:66, door:[180,350], g:2 },
   { id:'binSteel',  kind:'bin',  item:'steel',  name:'Steel bin',   x:294, y:407, w:74, h:66, door:[294,350], g:1 },
-  { id:'ship',      kind:'ship', name:'Shipping',                   x:180, y:522, w:330, h:84, door:[180,465], g:0 }
+  { id:'ship',      kind:'ship', name:'Distribution center',                 x:180, y:522, w:330, h:84, door:[180,465], g:0 }
 ];
 const B = {}; BLD.forEach(b => B[b.id] = b);
-const GROUPS = { 1: { cost: 150, name: 'Quarry, Smelter and bins' }, 2: { cost: 600, name: 'Assembly plant and Tools bin' } };
+const GROUPS = { 1: { cost: 150, name: 'Ore dock, Smelter and bins' }, 2: { cost: 600, name: 'Assembly plant and Tools bin' } };
 const ROUTES = [
   { id:'r1', from:'forest',    to:'binTimber', item:'timber', g:0 },
   { id:'r3', from:'binTimber', to:'sawmill',   item:'timber', g:0 },
@@ -143,7 +157,8 @@ const UPS = {
 };
 const OBJ = [
   { text:'Ship 8 planks',                  prog:s => [s.shipped.planks, 8],   bonus:50 },
-  { text:'Unlock the Quarry and Smelter (tap them)', prog:s => [s.un[1] ? 1 : 0, 1], bonus:0 },
+  { text:'Build a conveyor: tap Build, then drag from one building to the next', prog:s => [Object.keys(s.belts).length, 3], bonus:60 },
+  { text:'Unlock the Ore dock and Smelter (tap them)', prog:s => [s.un[1] ? 1 : 0, 1], bonus:0 },
   { text:'Ship 10 steel',                  prog:s => [s.shipped.steel, 10],   bonus:100 },
   { text:'Hire 3 drivers in Upgrades',     prog:s => [s.helpers.length, 3],   bonus:100 },
   { text:'Unlock the Assembly plant',      prog:s => [s.un[2] ? 1 : 0, 1],    bonus:0 },
@@ -182,7 +197,7 @@ const doorNode = b => node(b.door[0], b.door[1]);
 const SAVE = 'freightline-chain-1';
 function fresh() {
   return { money: 0, un: { 1: false, 2: false }, up: { cap:0, spd:0, fcap:0, fspd:0, bin:0, fac:0 }, helpers: [],
-    stock: {}, fin: {}, fout: {}, pile: {}, orders: [], shipped: { planks:0, steel:0, tools:0 }, obj: 0, won: false, mute: false, cargo: { item:null, n:0, from:null } };
+    stock: {}, fin: {}, fout: {}, pile: {}, belts: {}, orders: [], shipped: { planks:0, steel:0, tools:0 }, obj: 0, won: false, mute: false, cargo: { item:null, n:0, from:null } };
 }
 let S = fresh();
 function load(d) {
@@ -302,6 +317,70 @@ function updateHelper(t, dt) {
   }
 }
 
+// ---------- conveyors and splitters ----------
+const CELL = 20, COLS = 18, ROWS = 29, DV = [[1, 0], [0, 1], [-1, 0], [0, -1]];   // directions: right, down, left, up
+const BELT_COST = 15, SPLIT_COST = 40;
+const ck = (c, r) => c + ',' + r;
+const cellB = {};                      // which building covers each grid cell
+for (let c = 0; c < COLS; c++) for (let r = 0; r < ROWS; r++) {
+  const x = c * CELL + 10, y = r * CELL + 10, b = BLD.find(b => Math.abs(x - b.x) <= b.w / 2 + 1 && Math.abs(y - b.y) <= b.h / 2 + 1);
+  if (b) cellB[ck(c, r)] = b;
+}
+function updateBelts(dt) {
+  for (const k in S.belts) {
+    const t = S.belts[k], p = k.split(','), c = +p[0], r = +p[1];
+    if (t.it) {
+      t.p = Math.min(1, (t.p || 0) + dt * 2.6);
+      if (t.s) {                       // splitter: hand to the outgoing belts in turn, skipping blocked ones
+        if (t.p >= 0.5) for (let i = 0; i < 4; i++) {
+          const d = ((t.rr || 0) + i) % 4, n = S.belts[ck(c + DV[d][0], r + DV[d][1])];
+          if (n && !n.s && n.d === d && !n.it) { n.it = t.it; n.p = 0; t.it = null; t.rr = d + 1; break; }
+        }
+      } else if (t.p >= 1) {
+        const nk = ck(c + DV[t.d][0], r + DV[t.d][1]), n = S.belts[nk], b = cellB[nk];
+        if (n) { if (!n.it && (n.s || n.d !== (t.d + 2) % 4)) { n.it = t.it; n.p = 0; t.it = null; } }
+        else if (b && open(b) && space(b, t.it) > 0) { give(b, t.it); t.it = null; }
+      }
+    } else if (t.s) {                  // a splitter touching a building pulls from it, unless a belt already feeds it
+      const fed = DV.some((v, d) => { const n = S.belts[ck(c - v[0], r - v[1])]; return n && !n.s && n.d === d; });
+      const b = !fed && DV.map(v => cellB[ck(c + v[0], r + v[1])]).find(b => b && open(b) && offerOf(b) && avail(b, offerOf(b)) > 0);
+      if (b) { t.w = (t.w || 0) + dt; if (t.w >= 0.5) { const it = offerOf(b); take(b, it); t.it = it; t.p = 0; t.w = 0; } }
+    } else {                           // a belt that starts at a building pulls cargo out of it
+      const b = cellB[ck(c - DV[t.d][0], r - DV[t.d][1])];
+      if (b && open(b)) { t.w = (t.w || 0) + dt; const it = offerOf(b); if (t.w >= 0.5 && it && avail(b, it) > 0) { take(b, it); t.it = it; t.p = 0; t.w = 0; } }
+    }
+  }
+}
+let build = null, dragging = false, lastCell = null, lastDir = 1;
+function pay(n) { if (S.money < n) { toast(`You need $${n} for that.`); return false; } S.money -= n; return true; }
+function applyCell(c, r) {
+  if (c < 0 || c >= COLS || r < 0 || r >= ROWS) return;
+  const k = ck(c, r), cur = { k, c, r, b: !!cellB[k] };
+  if (lastCell && lastCell.k === k) return;
+  const near = lastCell && Math.abs(lastCell.c - c) + Math.abs(lastCell.r - r) === 1;
+  const d = near ? DV.findIndex(v => v[0] === c - lastCell.c && v[1] === r - lastCell.r) : lastDir;
+  if (build === 'erase') { const t = S.belts[k]; if (t) { S.money += t.s ? SPLIT_COST : BELT_COST; delete S.belts[k]; } }
+  else if (build === 'split') { if (!cur.b && !(S.belts[k] && S.belts[k].s) && pay(SPLIT_COST)) { if (S.belts[k]) S.money += BELT_COST; S.belts[k] = { s: 1 }; sfx(500, .06); } }
+  else {
+    const prev = near && !lastCell.b && S.belts[lastCell.k];
+    if (prev && !prev.s) prev.d = d;                                  // the belt behind turns to face this cell
+    if (near) lastDir = d;
+    if (!cur.b) {
+      if (!S.belts[k]) { if (pay(BELT_COST)) { S.belts[k] = { d }; sfx(560, .04); } }
+      else if (!lastCell && !S.belts[k].s) S.belts[k].d = (S.belts[k].d + 1) % 4;   // tap an existing belt to turn it
+    }
+  }
+  lastCell = cur;
+}
+function dragTo(c, r) {                // fill in skipped cells when the finger moves fast
+  let n = 0;
+  while (lastCell && (lastCell.c !== c || lastCell.r !== r) && n++ < 40) {
+    const dc = Math.sign(c - lastCell.c), dr = Math.sign(r - lastCell.r);
+    if (dc && Math.abs(c - lastCell.c) >= Math.abs(r - lastCell.r)) applyCell(lastCell.c + dc, lastCell.r); else applyCell(lastCell.c, lastCell.r + dr);
+  }
+  if (!lastCell) applyCell(c, r);
+}
+
 // ---------- simulation ----------
 let floats = [], clock = 0, speedMul = 1, running = false;
 function update(dt) {
@@ -334,6 +413,7 @@ function update(dt) {
   }
   S.cargo = player.cargo;
   helpers.forEach(t => updateHelper(t, dt));
+  updateBelts(dt);
   floats = floats.filter(f => (f.t += dt) < 1.3);
   // objectives
   const o = OBJ[S.obj];
@@ -342,6 +422,9 @@ function update(dt) {
 
 // ---------- drawing ----------
 const cv = document.getElementById('c'), g = cv.getContext('2d');
+const IMG = {};
+[['port', 'art/port-strip.jpg'], ['hub', 'art/hub-strip.jpg'], ['floor', 'art/warehouse.jpg']].forEach(([n, src]) => { const im = new Image(); im.src = src; IMG[n] = im; });
+const ok = im => im.complete && im.naturalWidth > 0;
 let sc = 1, ox = 0, oy = 0;
 function resize() {
   const r = cv.parentNode.getBoundingClientRect(), dpr = Math.min(window.devicePixelRatio || 1, 3);
@@ -351,6 +434,7 @@ function resize() {
 }
 function rr(x, y, w, h, r) { g.beginPath(); g.roundRect(x, y, w, h, r); }
 function text(s, x, y, size, col, align) { g.font = `700 ${size}px "Chakra Petch",system-ui,sans-serif`; g.textAlign = align || 'center'; g.textBaseline = 'middle'; g.fillStyle = col || '#eaf2f4'; g.fillText(s, x, y); }
+function glow(col, n) { g.shadowColor = col; g.shadowBlur = n; }
 function icon(it, x, y, s) {           // small drawn cargo icons, s = half size
   g.save(); g.translate(x, y); g.lineWidth = 1; g.strokeStyle = 'rgba(0,0,0,.55)'; g.fillStyle = ITEMS[it].c;
   if (it === 'timber') { rr(-s, -s * .55, s * 2, s * 1.1, s * .5); g.fill(); g.stroke(); g.fillStyle = '#e9c08e'; g.beginPath(); g.arc(s * .55, 0, s * .4, 0, 7); g.fill(); g.stroke(); }
@@ -363,78 +447,144 @@ function icon(it, x, y, s) {           // small drawn cargo icons, s = half size
 function pips(it, n, max, x, y, per) { // row(s) of icons showing a count
   for (let i = 0; i < Math.min(n, max); i++) icon(it, x + (i % per) * 11, y + Math.floor(i / per) * 10, 4.4);
 }
+function cover(im, x, y, w, h) {       // draw an image cropped to fill a box
+  const s = Math.max(w / im.naturalWidth, h / im.naturalHeight), sw = w / s, sh = h / s;
+  g.drawImage(im, (im.naturalWidth - sw) / 2, (im.naturalHeight - sh) / 2, sw, sh, x, y, w, h);
+}
+function fade(y0, y1, c0, c1) { const l = g.createLinearGradient(0, y0, 0, y1); l.addColorStop(0, c0); l.addColorStop(1, c1); g.fillStyle = l; g.fillRect(4, Math.min(y0, y1), W - 8, Math.abs(y1 - y0)); }
+function drawGround() {
+  g.save(); rr(4, 4, W - 8, H - 8, 14); g.fillStyle = '#081016'; g.fill(); g.clip();
+  // automated warehouse floor, from the player's own image, kept dim so the machines read
+  if (ok(IMG.floor)) { g.globalAlpha = 0.34; cover(IMG.floor, 4, 96, W - 8, 388); g.globalAlpha = 1; }
+  g.strokeStyle = 'rgba(76,211,255,.05)'; g.lineWidth = 1; g.beginPath(); for (let x = 20; x < W; x += 20) { g.moveTo(x, 100); g.lineTo(x, 480); } for (let y = 100; y < 480; y += 20) { g.moveTo(6, y); g.lineTo(W - 6, y); } g.stroke();
+  // port at sunset along the top
+  if (ok(IMG.port)) g.drawImage(IMG.port, 4, 4, W - 8, 98); else fade(4, 102, '#e0803a', '#3a2a3a');
+  fade(74, 106, 'rgba(8,16,22,0)', 'rgba(8,16,22,1)');
+  // distribution center along the bottom
+  if (ok(IMG.hub)) g.drawImage(IMG.hub, 4, 478, W - 8, 93); else fade(478, 571, '#1a3350', '#0c1a2a');
+  fade(500, 474, 'rgba(8,16,22,0)', 'rgba(8,16,22,1)');
+  g.restore();
+}
 function drawRoads() {
   g.lineCap = 'round';
   const seg = (w, col, dash) => { g.lineWidth = w; g.strokeStyle = col; g.setLineDash(dash || []); g.beginPath(); HY.forEach(y => { g.moveTo(20, y); g.lineTo(340, y); }); VS.forEach(v => { g.moveTo(v.x, HY[v.a]); g.lineTo(v.x, HY[v.b]); }); g.stroke(); };
-  seg(21, '#0a1115'); seg(17, '#27333a'); seg(1.2, 'rgba(255,214,120,.5)', [5, 7]); g.setLineDash([]);
+  seg(21, 'rgba(4,8,11,.9)'); seg(17, '#1c272e'); seg(1.2, 'rgba(255,190,90,.55)', [5, 7]); g.setLineDash([]);
+  // amber lane lamps at the junctions
+  g.save(); glow('#ffab35', 9); g.fillStyle = '#ffc56a';
+  HY.forEach((y, i) => VS.forEach(v => { if (v.a <= i && i <= v.b) { g.beginPath(); g.arc(v.x, y, 2.2, 0, 7); g.fill(); } }));
+  g.restore();
 }
-function body(b, fill, stroke) { rr(b.x - b.w / 2, b.y - b.h / 2, b.w, b.h, 8); g.fillStyle = fill; g.fill(); g.lineWidth = 1.5; g.strokeStyle = stroke; g.stroke(); }
+const CONT = ['#c8452f', '#2f6fb5', '#e08a2a', '#3f9a6a', '#b23a52'];
+function panel(b, stroke, fill) { g.save(); glow(stroke, 8); rr(b.x - b.w / 2, b.y - b.h / 2, b.w, b.h, 8); g.fillStyle = fill || 'rgba(9,17,23,.88)'; g.fill(); g.lineWidth = 1.4; g.strokeStyle = stroke; g.stroke(); g.restore(); }
 function drawBuilding(b) {
-  const L = b.x - b.w / 2, T = b.y - b.h / 2, on = open(b);
-  g.save(); if (!on) g.globalAlpha = 0.42;
-  // driveway from the door to the building
-  g.strokeStyle = '#27333a'; g.lineWidth = 13; g.beginPath(); g.moveTo(b.door[0], b.door[1]); g.lineTo(b.door[0], b.y); g.stroke();
-  if (b.kind === 'site') {
-    if (b.item === 'timber') {
-      body(b, '#14301f', '#2f6a41');
-      [[-30,-14],[-8,-22],[16,-14],[34,-22],[-36,8],[30,6]].forEach(([dx, dy], i) => { g.fillStyle = i % 2 ? '#2f8a4a' : '#256e3c'; g.beginPath(); g.arc(b.x + dx, b.y + dy, 10, 0, 7); g.fill(); g.fillStyle = '#3fae5e'; g.beginPath(); g.arc(b.x + dx - 2, b.y + dy - 2, 5, 0, 7); g.fill(); });
-    } else {
-      body(b, '#262c33', '#59677a');
-      [[-28,-12,13],[4,-20,10],[30,-10,12]].forEach(([dx, dy, r]) => { g.fillStyle = '#48535f'; g.beginPath(); g.moveTo(b.x + dx - r, b.y + dy + r * .7); g.lineTo(b.x + dx - r * .3, b.y + dy - r); g.lineTo(b.x + dx + r * .8, b.y + dy - r * .4); g.lineTo(b.x + dx + r, b.y + dy + r * .7); g.closePath(); g.fill(); g.strokeStyle = '#7b8a9c'; g.lineWidth = 1; g.stroke(); });
-    }
-    rr(b.x - 26, b.y + 6, 52, 26, 5); g.fillStyle = 'rgba(0,0,0,.5)'; g.fill();
-    if (on) pips(b.item, Math.floor(S.pile[b.id] || 0), 8, b.x - 17, b.y + 14, 4);
+  const L = b.x - b.w / 2, T = b.y - b.h / 2, on = open(b), A = on ? 1 : 0.45;
+  g.save(); g.globalAlpha = A;
+  if (b.kind !== 'ship') { g.strokeStyle = '#1c272e'; g.lineWidth = 13; g.beginPath(); g.moveTo(b.door[0], b.door[1]); g.lineTo(b.door[0], b.y); g.stroke(); }
+  if (b.kind === 'site') {             // quay pad under a gantry crane, containers of raw cargo
+    panel(b, ITEMS[b.item].c, 'rgba(9,17,23,.72)');
+    for (let i = 0; i < 5; i++) { g.fillStyle = CONT[(i + (b.item === 'ore' ? 2 : 0)) % 5]; rr(L + 7 + i * 17, T + 19, 15, 8, 1.5); g.fill(); g.fillStyle = 'rgba(0,0,0,.25)'; g.fillRect(L + 7 + i * 17 + 4, T + 19, 1, 8); g.fillRect(L + 7 + i * 17 + 9, T + 19, 1, 8); }
+    const tx = b.x + Math.sin(clock * 0.9 + b.x) * 30;          // crane trolley
+    g.strokeStyle = '#e4672c'; g.lineWidth = 3; g.beginPath(); g.moveTo(L + 5, T + 33); g.lineTo(L + b.w - 5, T + 33); g.stroke();
+    g.lineWidth = 2; g.beginPath(); g.moveTo(L + 8, T + 28); g.lineTo(L + 8, T + 38); g.moveTo(L + b.w - 8, T + 28); g.lineTo(L + b.w - 8, T + 38); g.stroke();
+    g.fillStyle = '#ffd27a'; rr(tx - 5, T + 29.5, 10, 7, 2); g.fill();
+    rr(b.x - 26, T + 42, 52, 26, 5); g.fillStyle = 'rgba(0,0,0,.55)'; g.fill();
+    if (on) pips(b.item, Math.floor(S.pile[b.id] || 0), 8, b.x - 17, T + 50, 4);
     text(b.name, b.x, T + 9, 10.5);
-  } else if (b.kind === 'bin') {
+  } else if (b.kind === 'bin') {       // storage rack with a holographic readout
     const n = S.stock[b.id] || 0, cap = binCap(), c = ITEMS[b.item].c;
-    body(b, '#172127', c);
-    g.fillStyle = c; g.globalAlpha *= 0.22; const fh = (b.h - 6) * Math.min(1, n / cap); g.fillRect(L + 3, T + b.h - 3 - fh, b.w - 6, fh); g.globalAlpha = on ? 1 : 0.42;
+    panel(b, c);
+    g.fillStyle = c; g.globalAlpha = A * 0.2; const fh = (b.h - 6) * Math.min(1, n / cap); g.fillRect(L + 3, T + b.h - 3 - fh, b.w - 6, fh); g.globalAlpha = A;
+    g.strokeStyle = 'rgba(255,255,255,.1)'; g.lineWidth = 1; g.beginPath(); for (let i = 1; i < 3; i++) { g.moveTo(L + 5, T + 16 + i * 12); g.lineTo(L + b.w - 5, T + 16 + i * 12); } g.stroke();
     pips(b.item, n, 15, b.x - 22, b.y - 6, 5);
     text(b.name, b.x, T + 9, 10);
-    text(n + '/' + cap, b.x, T + b.h - 9, 10.5, n >= cap ? '#ff8a6a' : '#eaf2f4');
-  } else if (b.kind === 'fac') {
-    body(b, '#1c262d', '#5d7482');
-    g.fillStyle = '#2a3740'; for (let i = 0; i < 4; i++) { g.beginPath(); g.moveTo(L + 6 + i * 17.5, T + 34); g.lineTo(L + 6 + i * 17.5, T + 20); g.lineTo(L + 23 + i * 17.5, T + 34); g.closePath(); g.fill(); }
-    g.fillStyle = '#0d1418'; g.beginPath(); g.arc(L + b.w - 12, T + 26, 5, 0, 7); g.fill();
-    if (b.busy) for (let i = 0; i < 3; i++) { const p = (clock * .7 + i / 3) % 1; g.fillStyle = `rgba(210,225,232,${.5 * (1 - p)})`; g.beginPath(); g.arc(L + b.w - 12 + p * 8, T + 26 - p * 22, 3 + p * 5, 0, 7); g.fill(); }
+    g.save(); glow('#4cd3ff', 6); text(n + '/' + cap, b.x, T + b.h - 9, 10.5, n >= cap ? '#ff8a6a' : '#8fe6ff'); g.restore();
+  } else if (b.kind === 'fac') {       // plant with a solar roof, like the distribution center
+    panel(b, '#4cd3ff', 'rgba(14,24,32,.94)');
+    for (let i = 0; i < 4; i++) { const px = L + 6 + i * 14; const l = g.createLinearGradient(px, T + 18, px + 12, T + 34); l.addColorStop(0, '#2f6fc4'); l.addColorStop(1, '#173a78'); g.fillStyle = l; g.fillRect(px, T + 18, 12, 16); g.strokeStyle = 'rgba(190,225,255,.5)'; g.lineWidth = .6; g.strokeRect(px, T + 18, 12, 16); g.beginPath(); g.moveTo(px + 6, T + 18); g.lineTo(px + 6, T + 34); g.moveTo(px, T + 26); g.lineTo(px + 12, T + 26); g.stroke(); }
+    // yellow robot arm working when the plant is busy
+    const ax = L + b.w - 11, ay = T + 27, sw = b.busy ? Math.sin(clock * 5) * 0.7 : 0.3;
+    g.strokeStyle = '#f0b429'; g.lineWidth = 3; g.lineCap = 'round'; const ex = ax - Math.cos(sw) * 9, ey = ay - Math.sin(sw) * 9 + 2;
+    g.beginPath(); g.moveTo(ax, ay); g.lineTo(ex, ey); g.lineTo(ex - 5, ey + 5 * Math.cos(sw * 2)); g.stroke();
+    g.fillStyle = '#2a2f33'; g.beginPath(); g.arc(ax, ay, 3.6, 0, 7); g.fill(); g.strokeStyle = '#f0b429'; g.lineWidth = 1; g.stroke();
     text(b.name, b.x, T + 9, 10.5);
-    // inputs (top) -> progress -> outputs (bottom)
     let ix = L + 9; const fin = S.fin[b.id] || {};
-    Object.keys(b.in).forEach(i => { pips(i, fin[i] || 0, 3, ix, T + 43, 3); if (!(fin[i] > 0)) { g.globalAlpha *= .35; icon(i, ix, T + 43, 4.4); g.globalAlpha = on ? 1 : .42; } ix += 36; });
-    rr(L + 6, T + 51, b.w - 12, 5, 2.5); g.fillStyle = '#0d1418'; g.fill();
-    if (b.busy) { rr(L + 6, T + 51, (b.w - 12) * b.prog, 5, 2.5); g.fillStyle = '#4cd3ff'; g.fill(); }
+    Object.keys(b.in).forEach(i => { pips(i, fin[i] || 0, 3, ix, T + 43, 3); if (!(fin[i] > 0)) { g.globalAlpha = A * .35; icon(i, ix, T + 43, 4.4); g.globalAlpha = A; } ix += 36; });
+    rr(L + 6, T + 51, b.w - 12, 5, 2.5); g.fillStyle = '#060c10'; g.fill();
+    if (b.busy) { g.save(); glow('#4cd3ff', 6); rr(L + 6, T + 51, (b.w - 12) * b.prog, 5, 2.5); g.fillStyle = '#4cd3ff'; g.fill(); g.restore(); }
     text('→', L + 10, T + 64, 10, '#9db0b8'); pips(b.out, S.fout[b.id] || 0, FCAP, L + 22, T + 64, 6);
-  } else {
-    body(b, '#151e24', '#ffab35');
-    g.save(); rr(L, T + b.h - 7, b.w, 7, 3); g.clip(); for (let i = -1; i < 34; i++) { g.fillStyle = i % 2 ? '#ffab35' : '#1b1206'; g.beginPath(); g.moveTo(L + i * 10, T + b.h); g.lineTo(L + i * 10 + 7, T + b.h - 7); g.lineTo(L + i * 10 + 17, T + b.h - 7); g.lineTo(L + i * 10 + 10, T + b.h); g.fill(); } g.restore();
-    text('Shipping · orders', b.x, T + 10, 11, '#ffab35');
+  } else {                             // distribution center: the photo strip is the building
+    g.save(); glow('#4cd3ff', 8); rr(L, T, b.w, b.h, 8); g.strokeStyle = 'rgba(76,211,255,.8)'; g.lineWidth = 1.4; g.stroke(); g.restore();
+    rr(b.x - 78, T + 3, 156, 15, 7); g.fillStyle = 'rgba(6,12,18,.8)'; g.fill();
+    text('Distribution center · orders', b.x, T + 11, 10, '#8fe6ff');
     const n = S.orders.length, cw = 98;
     S.orders.forEach((o, i) => {
-      const cx = b.x + (i - (n - 1) / 2) * (cw + 8), cy = b.y + 2;
-      rr(cx - cw / 2, cy - 19, cw, 40, 7); g.fillStyle = o.gone ? '#1f4a33' : '#223038'; g.fill(); g.strokeStyle = ITEMS[o.item].c; g.lineWidth = 1.2; g.stroke();
+      const cx = b.x + (i - (n - 1) / 2) * (cw + 8), cy = b.y + 12;
+      rr(cx - cw / 2, cy - 19, cw, 40, 7); g.fillStyle = o.gone ? 'rgba(24,78,52,.92)' : 'rgba(8,16,24,.86)'; g.fill(); g.strokeStyle = ITEMS[o.item].c; g.lineWidth = 1.2; g.stroke();
       icon(o.item, cx - cw / 2 + 14, cy - 6, 7);
       text(o.gone ? 'Shipped!' : ITEMS[o.item].name + ' ' + o.done + '/' + o.qty, cx + 8, cy - 6, 10.5);
-      rr(cx - cw / 2 + 6, cy + 9, cw - 12, 5, 2.5); g.fillStyle = '#0d1418'; g.fill();
+      rr(cx - cw / 2 + 6, cy + 9, cw - 12, 5, 2.5); g.fillStyle = '#060c10'; g.fill();
       rr(cx - cw / 2 + 6, cy + 9, (cw - 12) * o.done / o.qty, 5, 2.5); g.fillStyle = ITEMS[o.item].c; g.fill();
     });
   }
   g.restore();
-  if (!on) { rr(b.x - 30, b.y - 11, 60, 22, 11); g.fillStyle = 'rgba(0,0,0,.8)'; g.fill(); g.strokeStyle = '#ffab35'; g.lineWidth = 1; g.stroke(); text('Unlock $' + GROUPS[b.g].cost, b.x, b.y, 9.5, '#ffab35'); }
+  if (!on) { rr(b.x - 30, b.y - 11, 60, 22, 11); g.fillStyle = 'rgba(0,0,0,.85)'; g.fill(); g.strokeStyle = '#ffab35'; g.lineWidth = 1; g.stroke(); text('Unlock $' + GROUPS[b.g].cost, b.x, b.y, 9.5, '#ffab35'); }
 }
-function drawTruck(t, mine) {
+function drawBelts() {
+  const off = ((clock * 2.6) % 1) * 10;
+  for (const k in S.belts) {
+    const t = S.belts[k], p = k.split(','), x = p[0] * CELL + 10, y = p[1] * CELL + 10;
+    g.save(); g.translate(x, y);
+    if (t.s) {                         // splitter: amber box with arrows out
+      g.save(); glow('#ffab35', 8); rr(-9, -9, 18, 18, 4); g.fillStyle = '#33230c'; g.fill(); g.strokeStyle = '#ffab35'; g.lineWidth = 1.5; g.stroke(); g.restore();
+      g.strokeStyle = '#ffd27a'; g.lineWidth = 1.4; g.beginPath();
+      for (let d = 0; d < 4; d++) { const [dx, dy] = DV[d]; g.moveTo(dx * 2, dy * 2); g.lineTo(dx * 7, dy * 7); g.moveTo(dx * 7 - dy * 2 - dx * 2, dy * 7 - dx * 2 - dy * 2); g.lineTo(dx * 7, dy * 7); g.lineTo(dx * 7 + dy * 2 - dx * 2, dy * 7 + dx * 2 - dy * 2); }
+      g.stroke();
+    } else {                           // belt: dark track, cyan rails, moving chevrons
+      g.rotate(t.d * Math.PI / 2);
+      g.fillStyle = '#121c22'; g.fillRect(-10, -8, 20, 16);
+      g.strokeStyle = '#3f7f99'; g.lineWidth = 1.5; g.beginPath(); g.moveTo(-10, -8); g.lineTo(10, -8); g.moveTo(-10, 8); g.lineTo(10, 8); g.stroke();
+      g.save(); g.beginPath(); g.rect(-10, -7, 20, 14); g.clip(); g.strokeStyle = 'rgba(143,230,255,.42)'; g.lineWidth = 1.3; g.beginPath();
+      for (let i = -1; i < 2; i++) { const cx = -10 + off + i * 10; g.moveTo(cx - 3, -4); g.lineTo(cx + 1, 0); g.lineTo(cx - 3, 4); }
+      g.stroke(); g.restore();
+    }
+    g.restore();
+  }
+  for (const k in S.belts) {           // cargo riding the belts
+    const t = S.belts[k]; if (!t.it) continue;
+    const p = k.split(','), q = t.s ? 0 : t.p - 0.5;
+    icon(t.it, p[0] * CELL + 10 + DV[t.d || 0][0] * q * CELL, p[1] * CELL + 10 + DV[t.d || 0][1] * q * CELL, 5.2);
+  }
+}
+function drawBuildGrid() {
+  g.fillStyle = 'rgba(143,230,255,.28)';
+  for (let c = 0; c < COLS; c++) for (let r = 0; r < ROWS; r++) if (!cellB[ck(c, r)] && !S.belts[ck(c, r)]) g.fillRect(c * CELL + 9, r * CELL + 9, 2, 2);
+  BLD.forEach(b => { if (!open(b)) return; g.strokeStyle = 'rgba(255,171,53,.9)'; g.lineWidth = 1.5; g.setLineDash([4, 3]); rr(b.x - b.w / 2 - 3, b.y - b.h / 2 - 3, b.w + 6, b.h + 6, 10); g.stroke(); g.setLineDash([]); });
+}
+function drawTruck(t, mine) {          // white electric box truck, seen from above
   const s = mine ? 1.25 : 1;
   g.save(); g.translate(t.x, t.y);
-  if (mine) { g.strokeStyle = 'rgba(76,211,255,.75)'; g.lineWidth = 1.5; g.beginPath(); g.arc(0, 0, 15 + Math.sin(clock * 4) * 1.5, 0, 7); g.stroke(); }
+  if (mine) { g.save(); glow('#ffab35', 8); g.strokeStyle = 'rgba(255,171,53,.85)'; g.lineWidth = 1.5; g.beginPath(); g.arc(0, 0, 15 + Math.sin(clock * 4) * 1.5, 0, 7); g.stroke(); g.restore(); }
   g.rotate(t.ang); g.scale(s, s);
-  g.fillStyle = 'rgba(0,0,0,.4)'; rr(-9, -4, 20, 11, 3); g.fill();
-  rr(-10, -5.5, 14, 11, 2); g.fillStyle = mine ? '#ffab35' : '#e8eef1'; g.fill(); g.strokeStyle = '#0b1216'; g.lineWidth = .8; g.stroke();
-  rr(4.5, -5, 6, 10, 2.5); g.fillStyle = mine ? '#fff3dc' : '#c9d6dc'; g.fill(); g.stroke();
+  if (t.path.length) { const l = g.createLinearGradient(10, 0, 30, 0); l.addColorStop(0, 'rgba(190,230,255,.45)'); l.addColorStop(1, 'rgba(190,230,255,0)'); g.fillStyle = l; g.beginPath(); g.moveTo(10, -3); g.lineTo(30, -9); g.lineTo(30, 9); g.lineTo(10, 3); g.fill(); }
+  g.fillStyle = 'rgba(0,0,0,.45)'; rr(-9, -4, 20, 11, 3); g.fill();
+  rr(-10, -5.5, 14, 11, 2); g.fillStyle = '#eef3f6'; g.fill(); g.strokeStyle = '#0b1216'; g.lineWidth = .8; g.stroke();
+  g.fillStyle = mine ? '#ffab35' : '#2f6fc4'; g.fillRect(-10, -1.2, 14, 2.4);
+  rr(4.5, -5, 6, 10, 2.5); g.fillStyle = mine ? '#ffd9a0' : '#d5e0e6'; g.fill(); g.stroke();
   g.fillStyle = '#17323f'; g.fillRect(7.5, -3.6, 2, 7.2);
   g.restore();
   if (t.cargo.n) { rr(t.x - 13, t.y - 23, 26, 13, 6); g.fillStyle = 'rgba(0,0,0,.82)'; g.fill(); icon(t.cargo.item, t.x - 6, t.y - 16.5, 4); text(t.cargo.n, t.x + 5, t.y - 16, 9.5); }
 }
+function drawDrones() {                // delivery drones crossing the yard, for atmosphere
+  for (let i = 0; i < 3; i++) {
+    const p = (clock * (0.035 + i * 0.012) + i * 0.37) % 1, x = -20 + p * (W + 40), y = 150 + i * 120 + Math.sin(p * 9 + i) * 26;
+    g.fillStyle = 'rgba(0,0,0,.3)'; g.beginPath(); g.ellipse(x + 7, y + 12, 8, 4, 0, 0, 7); g.fill();
+    g.strokeStyle = '#dfe8ec'; g.lineWidth = 1.6; g.beginPath(); g.moveTo(x - 6, y - 6); g.lineTo(x + 6, y + 6); g.moveTo(x + 6, y - 6); g.lineTo(x - 6, y + 6); g.stroke();
+    g.fillStyle = 'rgba(200,225,235,.35)'; [[-6, -6], [6, -6], [-6, 6], [6, 6]].forEach(([dx, dy]) => { g.beginPath(); g.arc(x + dx, y + dy, 4, 0, 7); g.fill(); });
+    g.fillStyle = '#eef3f6'; rr(x - 3, y - 3, 6, 6, 2); g.fill(); g.fillStyle = i % 2 ? '#ff5a4a' : '#4cd3ff'; g.fillRect(x - 1, y - 1, 2, 2);
+  }
+}
 function hintTarget() {                // first-minutes guidance: which building to tap next
-  if (S.shipped.planks >= 4 || S.helpers.length) return null;
+  if (build || S.shipped.planks >= 4 || S.helpers.length || Object.keys(S.belts).length) return null;
   const c = player.cargo;
   if (c.item === 'timber') return c.from === 'forest' ? B.binTimber : B.sawmill;
   if (c.item === 'planks') return c.from === 'sawmill' ? B.binPlanks : B.ship;
@@ -444,15 +594,15 @@ function hintTarget() {                // first-minutes guidance: which building
   return B.forest;
 }
 function draw() {
-  g.save(); g.setTransform(1, 0, 0, 1, 0, 0); g.fillStyle = '#0d151a'; g.fillRect(0, 0, cv.width, cv.height); g.restore();
-  rr(4, 4, W - 8, H - 8, 14); g.fillStyle = '#111b21'; g.fill();
-  g.strokeStyle = 'rgba(255,255,255,.035)'; g.lineWidth = 1; g.beginPath(); for (let x = 20; x < W; x += 20) { g.moveTo(x, 6); g.lineTo(x, H - 6); } for (let y = 15; y < H; y += 20) { g.moveTo(6, y); g.lineTo(W - 6, y); } g.stroke();
-  drawRoads();
+  g.save(); g.setTransform(1, 0, 0, 1, 0, 0); g.fillStyle = '#070d11'; g.fillRect(0, 0, cv.width, cv.height); g.restore();
+  drawGround(); drawRoads(); drawBelts();
   BLD.forEach(drawBuilding);
+  if (build) drawBuildGrid();
   const h = hintTarget();
-  if (h && player.b !== h) { const p = (clock * 1.2) % 1; g.strokeStyle = `rgba(76,211,255,${1 - p})`; g.lineWidth = 3; rr(h.x - h.w / 2 - 4 - p * 8, h.y - h.h / 2 - 4 - p * 8, h.w + 8 + p * 16, h.h + 8 + p * 16, 12); g.stroke(); text('Tap here', h.x, h.y - h.h / 2 - 10 < 12 ? h.y + h.h / 2 + 10 : h.y - h.h / 2 - 10, 11, '#4cd3ff'); }
-  if (player.b && player.path.length) { const d = player.b.door; g.fillStyle = 'rgba(76,211,255,.8)'; g.beginPath(); g.arc(d[0], d[1], 4, 0, 7); g.fill(); }
+  if (h && player.b !== h) { const p = (clock * 1.2) % 1; g.strokeStyle = `rgba(76,211,255,${1 - p})`; g.lineWidth = 3; rr(h.x - h.w / 2 - 4 - p * 8, h.y - h.h / 2 - 4 - p * 8, h.w + 8 + p * 16, h.h + 8 + p * 16, 12); g.stroke(); rr(h.x - 26, h.y + h.h / 2 + 3, 52, 15, 7); g.fillStyle = 'rgba(0,0,0,.8)'; g.fill(); text('Tap here', h.x, h.y + h.h / 2 + 11, 10.5, '#8fe6ff'); }
+  if (player.b && player.path.length) { const d = player.b.door; g.fillStyle = 'rgba(255,171,53,.9)'; g.beginPath(); g.arc(d[0], d[1], 4, 0, 7); g.fill(); }
   helpers.forEach(t => drawTruck(t, false)); drawTruck(player, true);
+  drawDrones();
   floats.forEach(f => { g.globalAlpha = Math.max(0, 1 - f.t / 1.3); text(f.s, Math.max(60, Math.min(W - 60, f.x)), f.y - f.t * 26, 12, '#ffd27a'); g.globalAlpha = 1; });
 }
 
@@ -468,7 +618,8 @@ function sfx(f, d) {
 function hud() {
   $('money').textContent = '$' + Math.floor(S.money); $('money2').textContent = '$' + Math.floor(S.money);
   const o = OBJ[S.obj], gEl = $('goal');
-  if (o) { const [a, n] = o.prog(S); gEl.innerHTML = '<b>Goal</b> ' + o.text + (n > 1 ? ` (${Math.min(a, n)}/${n})` : ''); } else gEl.innerHTML = '<b>Free play</b> Keep the orders flowing.';
+  if (build) gEl.innerHTML = '<b>Build</b> ' + BUILD_TIP[build];
+  else if (o) { const [a, n] = o.prog(S); gEl.innerHTML = '<b>Goal</b> ' + o.text + (n > 1 ? ` (${Math.min(a, n)}/${n})` : ''); } else gEl.innerHTML = '<b>Free play</b> Keep the orders flowing.';
   const c = player.cargo, cap = 4 + S.up.cap;
   $('cargo').innerHTML = 'Your truck<br><b>' + (c.n ? `${c.n}/${cap} ${ITEMS[c.item].name}` : `Empty (holds ${cap})`) + '</b>';
   $('dump').disabled = !c.n; $('dump').style.opacity = c.n ? 1 : .45;
@@ -488,7 +639,7 @@ function renderSheet() {
   $('list').innerHTML = h;
 }
 function unlock(n) {
-  if (n === 2 && !S.un[1]) return toast('Unlock the Quarry and Smelter first.');
+  if (n === 2 && !S.un[1]) return toast('Unlock the Ore dock and Smelter first.');
   if (S.money < GROUPS[n].cost) return toast(`You need $${GROUPS[n].cost} to unlock the ${GROUPS[n].name}.`);
   S.money -= GROUPS[n].cost; S.un[n] = true; sfx(700, .3); toast(GROUPS[n].name + ' unlocked.'); save();
 }
@@ -502,11 +653,25 @@ $('list').addEventListener('click', e => {
 });
 cv.addEventListener('pointerdown', e => {
   const r = cv.getBoundingClientRect(), x = (e.clientX - r.left - ox) / sc, y = (e.clientY - r.top - oy) / sc;
+  if (build) { dragging = true; lastCell = null; applyCell(Math.floor(x / CELL), Math.floor(y / CELL)); try { cv.setPointerCapture(e.pointerId); } catch (err) {} return; }
   const b = BLD.find(b => Math.abs(x - b.x) <= b.w / 2 + 7 && Math.abs(y - b.y) <= b.h / 2 + 7);
   if (!b) return;
   if (!open(b)) return unlock(b.g);
   sfx(440, .05); send(player, b);
 });
+cv.addEventListener('pointermove', e => {
+  if (!build || !dragging) return;
+  const r = cv.getBoundingClientRect(); dragTo(Math.floor((e.clientX - r.left - ox) / sc / CELL), Math.floor((e.clientY - r.top - oy) / sc / CELL));
+});
+addEventListener('pointerup', () => { if (dragging) { dragging = false; save(); } });
+function setBuild(t) {
+  build = t; $('bar').hidden = !!t; $('tools').hidden = !t;
+  document.querySelectorAll('#tools [data-tool]').forEach(b => b.classList.toggle('sel', b.dataset.tool === t));
+}
+$('buildBtn').onclick = () => setBuild('belt');
+$('doneBuild').onclick = () => { setBuild(null); save(); };
+document.querySelectorAll('#tools [data-tool]').forEach(b => b.onclick = () => setBuild(b.dataset.tool));
+const BUILD_TIP = { belt: 'Drag from a building to the next one to lay a conveyor. Tap a belt to turn it.', split: 'Tap a spot on a conveyor line. A splitter shares cargo between every belt leading out of it.', erase: 'Drag over conveyors or splitters to remove them for a full refund.' };
 $('dump').onclick = () => { if (player.cargo.n) { player.cargo = { item: null, n: 0, from: null }; player.act = null; toast('Cargo dumped.'); } };
 $('upBtn').onclick = () => { renderSheet(); $('sheet').hidden = false; };
 $('closeSheet').onclick = () => { $('sheet').hidden = true; };
@@ -516,7 +681,7 @@ $('play').onclick = () => {
   try { ac = ac || new (window.AudioContext || window.webkitAudioContext)(); ac.resume(); } catch (e) {}
   $('title').hidden = true; running = true;
 };
-$('reset').onclick = () => { S = fresh(); player = makeTruck(null); helpers = []; save(); $('reset').hidden = true; $('play').textContent = 'Play'; };
+$('reset').onclick = () => { BLD.forEach(b => { b.busy = false; b.prog = 0; }); S = fresh(); player = makeTruck(null); helpers = []; save(); $('reset').hidden = true; $('play').textContent = 'Play'; };
 
 // ---------- boot ----------
 function start(data) {
@@ -525,6 +690,7 @@ function start(data) {
   syncHelpers();
   if (S.shipped.planks || S.money) { $('play').textContent = 'Continue'; $('reset').hidden = false; }
   resize(); addEventListener('resize', resize);
+  try { new ResizeObserver(resize).observe(cv.parentNode); } catch (e) {}
   let last = performance.now(), hudT = 0, saveT = 0;
   function frame(now) {
     const dt = Math.min(0.05, (now - last) / 1000); last = now;
