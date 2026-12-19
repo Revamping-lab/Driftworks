@@ -19,7 +19,7 @@ History: sorting game (rejected) -> tap-to-haul supply chain with fixed building
 ## What is built now
 
 - 64x64 tile map, pan with the Hand tool or two fingers, pinch or buttons to zoom. Ore patches are generated from a saved seed.
-- Buildings are placed anywhere and paid for with items in the hub: Belt, Arm (loader), Drill, Furnace, Assembler (4 recipes, tap with Hand to cycle), Chest, Solar, Turret, Wall, Lab.
+- Buildings are placed anywhere and paid for with items in the hub: Belt, Splitter (round-robin to outgoing belts), Arm (loader), Drill, Furnace, Assembler (4 recipes, tap with Hand to cycle), Chest, Solar, Turret, Wall, Lab.
 - Belts only carry. Arms move one item from the tile behind to the tile in front. Drills push ore into the tile they face.
 - The 3x3 Hub is the global inventory, has a slow built-in smelter for hand-mined ore and a light gun, and losing it ends the game.
 - Global power: solar adds supply, short supply slows machines.
@@ -42,13 +42,13 @@ Serve the repo root (`python3 -m http.server`) and open `/freightline/`. Playwri
 - Never tested on a real phone. Sound and offline install are unverified.
 - Balance is a first guess: raid sizes, costs and research prices have not been played through. Winning and losing were not exercised.
 - Enemies vanish on reload. Raiders walk in a straight line (no pathfinding).
-- The owner's images are now only the title, research and end-screen backdrops plus a faint floor texture; earlier they asked for the yard to look like the images.
+- The map ground is the owner's three images: soft full-width bands (port north, warehouse middle, distribution center south) built once in `buildBg`, plus three crisp framed floor displays (`MURALS`). All of it is ground art you can build over.
 - `art/port-strip.jpg` and `art/hub-strip.jpg` are unused and can be deleted (and removed from the artifact).
 - The root `sw.js` was changed in one line so it only clears `driftworks-*` caches.
 
 ## Ideas not built
 
-Multi-tile machines, underground belts, splitters (the old version had them), trains, blueprints, more recipes and ore types, power poles, enemy variety and nests, the port and distribution center as placeable facilities.
+Multi-tile machines, underground belts, priority splitters, trains, blueprints, more recipes and ore types, power poles, enemy variety and nests, the port and distribution center as placeable facilities.
 
 ## Rules of this environment
 
